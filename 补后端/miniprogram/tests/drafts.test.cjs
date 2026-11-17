@@ -332,6 +332,15 @@ async function setupPc(kind = 'supervision-diaries', search = '', projects = [{ 
       state.queries.push({ path, params: copy(params) });
       if (path === '/projects') return { list: state.projects, total: state.projects.length };
       if (state.pageFetch) return state.pageFetch(path, params);
+      // 日志“引用监理日记”面板的日记列表取数：按项目/审核态/日期范围过滤，与主列表 /records/ 路径互不干扰
+      if (path === '/supervision-diaries') {
+        if (state.refGate) await state.refGate.promise;
+        if (state.refError) throw new Error(state.refError);
+        const rows = (state.refDiaries || []).filter(r => (!params.projectId || String(r.projectId) === String(params.projectId)) && (!params.status || r.status === params.status)
+          && (!params.dateFrom || String(r.diaryDate || '') >= params.dateFrom) && (!params.dateTo || String(r.diaryDate || '') <= params.dateTo));
+        const start = ((params.pageNum || 1) - 1) * (params.pageSize || 20);
+        return copy({ list: rows.slice(start, start + (params.pageSize || 20)), total: rows.length });
+      }
       if (state.listError) throw new Error(state.listError);
       const records = state.records.filter(r => !params.status || r.status === params.status);
       const start = ((params.pageNum || 1) - 1) * (params.pageSize || 20);
@@ -371,7 +380,7 @@ async function setupPc(kind = 'supervision-diaries', search = '', projects = [{ 
   context.DiaryLinks = require('../utils/diary-links');
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../assets/inspection-checklist.js'), 'utf8'), context);
   const code = fs.readFileSync(path.join(__dirname, '../../assets/field-records.js'), 'utf8')
-    .replace(/\}\)\(\);\s*$/, 'window.testActions = { create, open, show, save, exportRows, prefillLog, closeEditor, load, resumeLocal, syncDailyInspection, getDraft: () => draft };})();');
+    .replace(/\}\)\(\);\s*$/, 'window.testActions = { create, open, show, save, exportRows, closeEditor, load, resumeLocal, syncDailyInspection, toggleLogRef, searchLogRef, toggleLogRefSelect, logRefPageBy, copyLogRefField, copyLogRefAll, getLogRef: () => ({ open: logRefOpen, loading: logRefLoading, error: logRefError, list: logRefList, filtered: logRefFiltered, selected: logRefList.filter(r => logRefSelected.has(String(r.id))).map(r => String(r.id)), page: logRefPage, filters: logRefFilters }), getDraft: () => draft };})();');
   vm.runInNewContext(code, context);
   await new Promise(resolve => setImmediate(resolve));
   return Object.assign(state, { nodes, values, actions: context.testActions });
@@ -987,34 +996,71 @@ test('共享字段补丁只补空白原值、不修改输入且拒绝元数据�
   assert.deepEqual(schema.logPrefillPatch(original, values, ['safetyIssues']), { inspection: '检查\n原文' });
   assert.deepEqual(original, before);
 });
-test('电脑端新建日志自动预填到控件与草稿，仅复制对应字段值', async () => {
+test('电脑端新建日志不再自动预填，引用面板手动复制仅写入对应字段值', async () => {
   const s = await setupPc('supervision-logs'); s.enableControls();
-  s.prefillSource = { construction: 'A区施工', inspection: '巡视与资料审核', safetyIssues: '临边待整改', weather: '晴', management: '管理在岗',
-    code: '不可复制', projectId: 99, logDate: '2000-01-01', authorName: '日记作者', photos: '["photo"]', attachments: '["file"]', diarySources: '[{"id":9}]', content: '不复制综合正文' };
+  s.refDiaries = [
+    { id: 31, projectId: 2, diaryDate: schema.today(), code: 'DIARY-31', authorId: 5, authorName: '日记作者', status: 'approved',
+      weather: '晴', construction: 'A区施工', inspection: '巡视与资料审核', newIssues: '临边待整改', management: '管理在岗',
+      otherWork: '不映射的其他工作', materialInspection: '不映射的材料检查', photos: '["photo"]', attachments: '["file"]' },
+    { id: 32, projectId: 2, diaryDate: schema.today(), code: 'DIARY-32', authorId: 5, status: 'submitted', construction: '未审核不展示' },
+    { id: 33, projectId: 3, diaryDate: schema.today(), code: 'DIARY-33', authorId: 5, status: 'approved', construction: '其他项目' }
+  ];
   await s.actions.create(); await tick();
-  const d = s.actions.getDraft(), request = new URL(prefillCalls(s)[0].path, 'https://test.invalid');
-  assert.equal(request.searchParams.get('projectId'), '2'); assert.equal(request.searchParams.get('date'), schema.today());
-  for (const field of ['construction', 'inspection', 'safetyIssues', 'weather', 'management']) {
-    assert.equal(s.nodes['fwF-' + field].value, s.prefillSource[field]);
-    assert.equal(JSON.parse([...s.values.values()][0]).body[field], s.prefillSource[field]);
-  }
-  assert.equal(d.body.projectId, 2); assert.equal(d.body.logDate, schema.today()); assert.equal(d.body.code, '');
-  assert.equal(d.body.authorName, undefined); assert.equal(d.body.diarySources, undefined); assert.equal(d.body.content, '');
+  assert.equal(prefillCalls(s).length, 0);
+  assert.equal(s.queries.filter(q => q.path === '/supervision-diaries').length, 0);
+  assert.equal(s.nodes.fwPrefill.hidden, false); assert.equal(s.nodes.fwLogRef.hidden, true);
+  await s.nodes.fwPrefill.onclick(); await tick();
+  assert.equal(s.actions.getLogRef().open, true); assert.equal(s.nodes.fwLogRef.hidden, false);
+  assert.deepEqual(s.actions.getLogRef().list.map(r => r.id), [31]);
+  const query = s.queries.find(q => q.path === '/supervision-diaries');
+  assert.equal(query.params.projectId, 2); assert.equal(query.params.status, 'approved');
+  assert.equal(query.params.dateFrom, schema.today()); assert.equal(query.params.dateTo, schema.today());
+  assert.match(s.nodes.fwLogRef.innerHTML, /DIARY-31/); assert.match(s.nodes.fwLogRef.innerHTML, /日记作者/); assert.match(s.nodes.fwLogRef.innerHTML, /A区施工/);
+  assert.ok(!s.nodes.fwLogRef.innerHTML.includes('DIARY-32'));
+  // 单选后逐字段复制：日记 newIssues → 日志 safetyIssues，不复制元数据与附件
+  s.actions.toggleLogRefSelect(31);
+  assert.match(s.nodes.fwLogRef.innerHTML, /复制到此栏/);
+  await s.actions.copyLogRefField(31, 'safetyIssues');
+  await s.actions.copyLogRefField(31, 'construction');
+  const d = s.actions.getDraft();
+  assert.equal(s.nodes['fwF-safetyIssues'].value, '临边待整改'); assert.equal(s.nodes['fwF-construction'].value, 'A区施工');
+  assert.equal(d.body.safetyIssues, '临边待整改');
+  assert.equal(d.body.otherWork, undefined); assert.equal(d.body.materialInspection, undefined);
+  assert.equal(d.body.authorName, undefined); assert.equal(d.body.diarySources, undefined);
   assert.equal(d.body.photos, '[]'); assert.equal(d.body.attachments, '[]');
+  assert.equal(JSON.parse([...s.values.values()][0]).body.safetyIssues, '临边待整改');
   assert.ok(!s.calls.some(c => c.opts));
+  // 收起面板后仍可自由编辑并保存
+  await s.nodes.fwPrefill.onclick();
+  assert.equal(s.actions.getLogRef().open, false); assert.equal(s.nodes.fwLogRef.hidden, true);
   s.input('safetyIssues', '已核实并整改'); await s.actions.save(false);
   assert.equal(s.saved.safetyIssues, '已核实并整改'); assert.equal(s.saved.construction, 'A区施工');
-  assert.equal(prefillCalls(s).length, 1);
 });
-test('电脑端编辑历史日志按原日期取数并保护手写、附件及既有来源', async () => {
+test('电脑端编辑历史日志不自动取数，面板默认按原日期筛选且覆盖前确认', async () => {
   const s = await setupPc('supervision-logs'); s.enableControls();
   s.record = { id: 7, projectId: 2, logDate: '2020-01-01', status: 'draft', authorId: 1, lockVersion: 3,
     construction: '领导手写施工', content: '旧整编正文', attachments: '[{"url":"old.pdf"}]', diarySources: '[{"id":8}]' };
-  s.prefillSource = { construction: '不覆盖', inspection: '日记巡视', safetyIssues: '日记新问题' };
+  s.refDiaries = [
+    { id: 41, projectId: 2, diaryDate: '2020-01-01', code: 'DIARY-41', authorId: 5, status: 'approved', construction: '日记施工', inspection: '日记巡视', newIssues: '日记新问题' },
+    { id: 42, projectId: 2, diaryDate: '2020-01-02', code: 'DIARY-42', authorId: 5, status: 'approved', construction: '次日日记' }
+  ];
   await s.actions.open(7); await tick();
+  assert.equal(prefillCalls(s).length, 0);
+  assert.equal(s.queries.filter(q => q.path === '/supervision-diaries').length, 0);
   const d = s.actions.getDraft();
-  assert.match(prefillCalls(s)[0].path, /date=2020-01-01/);
-  assert.equal(d.body.construction, '领导手写施工'); assert.equal(d.body.inspection, '日记巡视');
+  assert.equal(d.body.construction, '领导手写施工');
+  await s.actions.toggleLogRef(true); await tick();
+  const query = s.queries.find(q => q.path === '/supervision-diaries');
+  assert.equal(query.params.dateFrom, '2020-01-01'); assert.equal(query.params.dateTo, '2020-01-01');
+  assert.deepEqual(s.actions.getLogRef().list.map(r => r.id), [41]);
+  // 目标字段已有内容：拒绝覆盖则保留手写，确认后才写入
+  s.confirmResult = false;
+  await s.actions.copyLogRefField(41, 'construction');
+  assert.match(String(s.confirms.at(-1)), /该字段已有内容，是否覆盖/);
+  assert.equal(d.body.construction, '领导手写施工');
+  s.confirmResult = true;
+  await s.actions.copyLogRefField(41, 'construction');
+  assert.equal(d.body.construction, '日记施工'); assert.equal(s.nodes['fwF-construction'].value, '日记施工');
   assert.equal(d.body.content, '旧整编正文'); assert.equal(d.body.diarySources, '[{"id":8}]');
   assert.deepEqual(JSON.parse(d.body.attachments), [{ url: 'old.pdf' }]); assert.equal(d.record.lockVersion, 3);
 });
@@ -1028,6 +1074,7 @@ test('电脑端驳回原件只读、不预填、不写原ID，修订打开真实
     await s.actions.open(7); await tick();
     for (const id of ['fwSave', 'fwSubmit', 'fwDelete', 'fwUploadField', 'fwFork']) assert.equal(s.nodes[id].hidden, true, id);
     assert.equal(s.nodes.fwRevise.hidden, false); assert.equal(prefillCalls(s).length, 0);
+    assert.equal(s.queries.filter(q => q.path === '/supervision-diaries').length, 0);
     await assert.rejects(s.actions.save(false), /冻结/);
     assert.equal(s.calls.some(c => c.opts && c.opts.method === 'PUT'), false);
     await s.nodes.fwRevise.onclick();
@@ -1039,67 +1086,149 @@ test('电脑端驳回原件只读、不预填、不写原ID，修订打开真实
     assert.deepEqual(s.record, before);
   }
 });
-test('电脑端预填请求期间输入或主动清空不被覆盖，手动重试仍保护在途编辑', async () => {
-  const s = await setupPc('supervision-logs'); s.enableControls(); const gate = deferred();
-  s.prefill = () => gate.promise; await s.actions.create();
-  s.input('construction', '输入中的施工'); s.input('inspection', '先填写'); s.input('inspection', '');
-  gate.resolve({ construction: '日记施工', inspection: '日记巡视', safetyIssues: '日记问题' }); await tick();
-  assert.equal(s.nodes['fwF-construction'].value, '输入中的施工'); assert.equal(s.nodes['fwF-inspection'].value, '');
-  assert.equal(s.nodes['fwF-safetyIssues'].value, '日记问题');
-  s.prefill = null; s.prefillSource = { inspection: '重新选取巡视' };
-  await s.actions.prefillLog(true); assert.equal(s.nodes['fwF-inspection'].value, '');
-  await s.nodes.fwPrefill.onclick(); assert.equal(s.nodes['fwF-inspection'].value, '重新选取巡视');
-  s.input('inspection', ''); await s.actions.save(false); await tick();
-  assert.equal(s.nodes['fwF-inspection'].value, ''); assert.equal(prefillCalls(s).length, 3);
+test('电脑端多选日记一键复制合并去重，覆盖前确认，气象不一致留空', async () => {
+  const s = await setupPc('supervision-logs'); s.enableControls();
+  s.refDiaries = [
+    { id: 51, projectId: 2, diaryDate: schema.today(), code: 'D51', authorId: 5, status: 'approved', weather: '晴', construction: 'A区施工', inspection: '上午巡视', newIssues: '临边问题' },
+    { id: 52, projectId: 2, diaryDate: schema.today(), code: 'D52', authorId: 6, status: 'approved', weather: '阴', construction: 'A区施工', inspection: '下午复查', otherMatters: '停电事件' }
+  ];
+  await s.actions.create(); await tick();
+  await s.actions.toggleLogRef(true); await tick();
+  await s.actions.copyLogRefAll();
+  assert.match(s.nodes.fwError.textContent, /请先勾选/);
+  s.actions.toggleLogRefSelect(51); s.actions.toggleLogRefSelect(52);
+  assert.deepEqual(s.actions.getLogRef().selected, ['51', '52']);
+  s.input('inspection', '手写巡视');
+  s.confirmResult = false;
+  await s.actions.copyLogRefAll();
+  assert.match(String(s.confirms.at(-1)), /巡视检查内容、资料审核及验收情况/); assert.match(String(s.confirms.at(-1)), /是否覆盖/);
+  const d = s.actions.getDraft();
+  assert.equal(d.body.inspection, '手写巡视');
+  assert.equal(d.body.construction, 'A区施工'); assert.equal(d.body.safetyIssues, '临边问题'); assert.equal(d.body.otherMatters, '停电事件');
+  assert.ok(!d.body.weather); assert.match(s.nodes.fwError.textContent, /不一致/);
+  s.confirmResult = true;
+  await s.actions.copyLogRefAll();
+  assert.equal(d.body.inspection, '上午巡视\n下午复查'); assert.equal(s.nodes['fwF-inspection'].value, '上午巡视\n下午复查');
+  // 取消勾选一篇后只剩单日记内容，气象可复制
+  s.actions.toggleLogRefSelect(52);
+  await s.actions.copyLogRefAll();
+  assert.equal(d.body.weather, '晴');
 });
-test('电脑端关闭、切换记录、保存或切账号后丢弃迟到预填响应', async () => {
-  for (const transition of ['close', 'switch', 'save', 'account']) {
+test('电脑端关闭、切换记录或切账号后丢弃迟到日记列表响应', async () => {
+  for (const transition of ['close', 'switch', 'account']) {
     const s = await setupPc('supervision-logs'); s.enableControls(); const gate = deferred();
-    s.prefill = () => gate.promise; await s.actions.create();
-    const old = s.actions.getDraft();
+    s.refDiaries = [{ id: 61, projectId: 2, diaryDate: schema.today(), code: 'D61', authorId: 5, status: 'approved', construction: '迟到日记' }];
+    s.refGate = gate;
+    await s.actions.create();
+    await s.actions.toggleLogRef(true);
     if (transition === 'close') s.actions.closeEditor();
     if (transition === 'switch') {
-      s.prefill = null; s.record = { id: 8, projectId: 2, logDate: '2020-01-01', authorId: 1, status: 'draft' };
+      s.refGate = null; s.record = { id: 8, projectId: 2, logDate: '2020-01-01', authorId: 1, status: 'draft' };
       await s.actions.open(8);
     }
-    if (transition === 'save') await s.actions.save(false);
     if (transition === 'account') s.uid = 2;
-    gate.resolve({ safetyIssues: '旧请求不可写入' }); await tick();
-    assert.notEqual(old.body.safetyIssues, '旧请求不可写入', transition);
-    assert.notEqual(s.actions.getDraft().body.safetyIssues, '旧请求不可写入', transition);
+    gate.resolve(); await tick();
+    assert.equal(s.actions.getLogRef().list.length, 0, transition);
+    assert.ok(!s.nodes.fwLogRef.innerHTML.includes('迟到日记'), transition);
+    if (transition !== 'account') {
+      assert.equal(s.actions.getLogRef().open, false, transition);
+      assert.equal(s.nodes.fwLogRef.hidden, true, transition);
+    }
   }
 });
-test('电脑端只读、非本人、已提交及待确认请求不触发预填', async () => {
+test('电脑端只读、非本人、已提交及待确认记录不自动查询日记且无法打开引用面板', async () => {
   for (const mode of ['readonly', 'other', 'submitted', 'approved', 'pending']) {
     const s = await setupPc('supervision-logs');
+    s.refDiaries = [{ id: 71, projectId: 2, diaryDate: '2020-01-01', status: 'approved', construction: '日记' }];
     const local = { record: { id: 7, status: ['submitted', 'approved'].includes(mode) ? mode : 'draft', authorId: mode === 'other' ? 3 : 1 },
       body: { projectId: 2, logDate: '2020-01-01' }, readOnly: mode === 'readonly', pending: mode === 'pending' ? { body: { construction: '原请求' } } : null };
-    await s.actions.show(local, true); await tick();
+    await s.actions.show(local); await tick();
     assert.equal(prefillCalls(s).length, 0, mode);
+    assert.equal(s.queries.filter(q => q.path === '/supervision-diaries').length, 0, mode);
+    await s.actions.toggleLogRef(true);
+    assert.equal(s.actions.getLogRef().open, false, mode);
   }
-  const diary = await setupPc(); await diary.actions.create(); assert.equal(prefillCalls(diary).length, 0);
+  const diary = await setupPc(); await diary.actions.create();
+  assert.equal(prefillCalls(diary).length, 0); assert.equal(diary.nodes.fwPrefill.hidden, true);
 });
-test('电脑端恢复本机草稿自动补空白，失败独立提示且可重试', async () => {
+test('电脑端恢复本机草稿不自动预填，引用列表失败独立提示且可重试', async () => {
   const s = await setupPc('supervision-logs'); s.enableControls();
-  s.prefill = async () => { throw new Error('模拟断网'); };
+  s.refError = '模拟断网';
   await s.actions.create(); await tick();
-  assert.match(s.nodes.fwPrefillState.textContent, /模拟断网/); assert.equal(s.nodes.fwError.textContent, '');
+  assert.equal(prefillCalls(s).length, 0);
+  await s.actions.toggleLogRef(true); await tick();
+  assert.match(s.actions.getLogRef().error, /模拟断网/);
+  assert.match(s.nodes.fwLogRef.innerHTML, /重试/);
+  assert.equal(s.nodes.fwError.textContent, '');
   s.input('construction', '离线手写');
-  // 关闭会丢弃未保存的暂存，故直接在编辑器内恢复本机草稿验证补空白
+  // 关闭会丢弃未保存的暂存，故直接在编辑器内恢复本机草稿验证不自动预填
   const localName = [...s.values.keys()][0];
-  s.prefill = null; s.prefillSource = { construction: '不覆盖', safetyIssues: '日记问题' };
+  s.refError = null;
+  s.refDiaries = [{ id: 81, projectId: 2, diaryDate: schema.today(), code: 'D81', authorId: 5, status: 'approved', construction: '不覆盖', newIssues: '日记问题' }];
   await s.actions.resumeLocal(localName); await tick();
-  assert.equal(s.nodes['fwF-construction'].value, '离线手写'); assert.equal(s.nodes['fwF-safetyIssues'].value, '日记问题');
-  assert.equal(prefillCalls(s).length, 2);
+  assert.equal(prefillCalls(s).length, 0);
+  assert.equal(s.nodes['fwF-construction'].value, '离线手写');
+  assert.equal(s.actions.getLogRef().open, false);
+  await s.actions.toggleLogRef(true); await tick();
+  assert.equal(s.actions.getLogRef().error, '');
+  assert.deepEqual(s.actions.getLogRef().list.map(r => r.id), [81]);
+  await s.actions.copyLogRefField(81, 'safetyIssues');
+  assert.equal(s.nodes['fwF-safetyIssues'].value, '日记问题');
+  assert.equal(s.nodes['fwF-construction'].value, '离线手写');
 });
-test('电脑端预填不等待统计接口，统计迟到不能在保存后重新回填', async () => {
+test('电脑端引用面板取数不等待统计接口，统计迟到不能在保存后重新回填', async () => {
   const s = await setupPc('supervision-logs'); s.enableControls(); const gate = deferred();
-  s.summaryGate = gate; s.prefillSource = { inspection: '当日巡视' };
+  s.summaryGate = gate;
+  s.refDiaries = [{ id: 91, projectId: 2, diaryDate: schema.today(), code: 'D91', authorId: 5, status: 'approved', inspection: '当日巡视' }];
   const opening = s.actions.create(); await tick();
-  assert.equal(prefillCalls(s).length, 1); assert.equal(s.nodes['fwF-inspection'].value, '当日巡视');
+  await s.actions.toggleLogRef(true); await tick();
+  assert.deepEqual(s.actions.getLogRef().list.map(r => r.id), [91]);
+  await s.actions.copyLogRefField(91, 'inspection');
+  assert.equal(s.nodes['fwF-inspection'].value, '当日巡视');
   s.input('inspection', ''); s.summaryGate = null; await s.actions.save(false);
   gate.resolve(); await opening; await tick();
-  assert.equal(s.nodes['fwF-inspection'].value, ''); assert.equal(prefillCalls(s).length, 1);
+  assert.equal(s.nodes['fwF-inspection'].value, '');
+  assert.equal(s.queries.filter(q => q.path === '/supervision-diaries').length, 1);
+});
+test('电脑端引用面板支持日期范围、关键字筛选与分页', async () => {
+  const s = await setupPc('supervision-logs');
+  s.refDiaries = [
+    { id: 101, projectId: 2, diaryDate: '2020-01-01', code: 'D101', authorId: 5, authorName: '张三', status: 'approved', construction: '地下室防水' },
+    { id: 102, projectId: 2, diaryDate: '2020-01-02', code: 'D102', authorId: 6, authorName: '李四', status: 'approved', construction: '主体钢筋绑扎' },
+    { id: 103, projectId: 2, diaryDate: '2020-01-03', code: 'D103', authorId: 5, authorName: '张三', status: 'approved', construction: '屋面防水保护层' }
+  ];
+  await s.actions.create(); await tick();
+  await s.actions.toggleLogRef(true); await tick();
+  assert.equal(s.actions.getLogRef().list.length, 0);
+  s.actions.searchLogRef({ dateFrom: '2020-01-01', dateTo: '2020-01-03', keyword: '' }); await tick();
+  assert.deepEqual(s.actions.getLogRef().filtered.map(r => r.id), [101, 102, 103]);
+  const query = s.queries.filter(q => q.path === '/supervision-diaries').at(-1);
+  assert.equal(query.params.dateFrom, '2020-01-01'); assert.equal(query.params.dateTo, '2020-01-03');
+  s.actions.searchLogRef({ keyword: '防水' }); await tick();
+  assert.deepEqual(s.actions.getLogRef().filtered.map(r => r.id), [101, 103]);
+  s.actions.searchLogRef({ keyword: '李四' }); await tick();
+  assert.deepEqual(s.actions.getLogRef().filtered.map(r => r.id), [102]);
+  s.actions.searchLogRef({ keyword: 'D103' }); await tick();
+  assert.deepEqual(s.actions.getLogRef().filtered.map(r => r.id), [103]);
+  // 分页：每页 10 篇，12 篇日记验证翻页
+  s.refDiaries = Array.from({ length: 12 }, (_, i) => ({ id: 201 + i, projectId: 2, diaryDate: '2020-02-01', code: 'P' + (201 + i), authorId: 5, status: 'approved', construction: '施工' }));
+  s.actions.searchLogRef({ dateFrom: '2020-02-01', dateTo: '2020-02-01', keyword: '' }); await tick();
+  assert.equal(s.actions.getLogRef().filtered.length, 12); assert.equal(s.actions.getLogRef().page, 1);
+  assert.match(s.nodes.fwLogRef.innerHTML, /P201/); assert.ok(!s.nodes.fwLogRef.innerHTML.includes('P211'));
+  s.actions.logRefPageBy(1);
+  assert.equal(s.actions.getLogRef().page, 2);
+  assert.match(s.nodes.fwLogRef.innerHTML, /P211/); assert.ok(!s.nodes.fwLogRef.innerHTML.includes('P201'));
+});
+test('日记、巡检与旁站页面不提供日志引用面板', async () => {
+  for (const kind of ['supervision-diaries', 'daily-inspections', 'sideline-inspections']) {
+    const s = await setupPc(kind);
+    await s.actions.create(); await tick();
+    assert.equal(s.nodes.fwPrefill.hidden, true, kind);
+    assert.equal(s.nodes.fwLogRef.innerHTML, '', kind);
+    await s.actions.toggleLogRef(true);
+    assert.equal(s.actions.getLogRef().open, false, kind);
+    assert.equal(s.queries.filter(q => q.path === '/supervision-diaries').length, 0, kind);
+  }
 });
 
 const voiceSource = fs.readFileSync(path.join(__dirname, '../utils/voice.js'), 'utf8');

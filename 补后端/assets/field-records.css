@@ -117,6 +117,19 @@
 .diary-related-panel h3 span { margin-left:8px; color:#64748B; font-size:12px; font-weight:400; }
 .fw .fw-chip.diary-related-badge { margin-left:8px; padding:4px 10px; border:1px solid #BFDBFE; background:#DBEAFE; color:#1D4ED8; vertical-align:middle; cursor:pointer; }
 .diary-local-state { display:block; margin-top:4px; color:#92400E; }
+/* 日志“引用监理日记”选择面板：复用日记侧当天摘要卡片风格 */
+.log-ref-filters { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:10px 0; font-size:13px; color:#334155; }
+.log-ref-filters label { display:inline-flex; align-items:center; gap:6px; }
+.log-ref-filters input { padding:4px 8px; border:1px solid #CBD5E1; border-radius:6px; font-size:13px; }
+.log-ref-pick { display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; }
+.log-ref-pick strong { color:#1D4ED8; }
+.log-ref-pick input { flex:0 0 auto; }
+.log-ref-fields { margin-top:8px; padding:10px; border:1px solid #93C5FD; border-radius:8px; background:#EFF6FF; display:grid; gap:8px; }
+.log-ref-field { display:flex; align-items:flex-start; gap:10px; }
+.log-ref-field-main { flex:1; min-width:0; overflow-wrap:anywhere; }
+.log-ref-field-main strong { font-size:13px; color:#1F2937; }
+.log-ref-field-main p { margin:4px 0 0; color:#64748B; font-size:12px; line-height:1.7; white-space:pre-wrap; }
+.log-ref-field button { flex-shrink:0; }
 @media (max-width:900px) {
   .diary-day-grid { grid-template-columns:minmax(0,1fr); }
   .diary-document-row { flex-direction:column; }
