@@ -24,7 +24,7 @@
 
 ## 三、数据库
 
-- [ ] **schema.sql 已执行**：所有表已建、初始数据已导入——`SHOW TABLES;` 表数量与脚本一致（**当前为 24 张**，含 biz_project_member/biz_uploaded_file/biz_field_record_event 三张工作流表），且应用 validate 校验通过；存量库升级需另执行 schema-field-workflow.sql 增量脚本。
+- [ ] **schema.sql 已执行**：所有表已建、初始数据已导入——`SHOW TABLES;` 表数量与脚本一致（**当前为 30 张**，含 biz_project_member/biz_uploaded_file/biz_field_record_event 三张工作流表与 biz_project_space/biz_space_document/biz_space_document_location/biz_inspection_problem_location 四张建筑空间表），且应用 validate 校验通过；存量库升级需另执行 schema-field-workflow.sql 增量脚本。
 - [ ] **7 条复合索引已建**：sys_message、日记/日志/安全日志/巡检/旁站、sys_user 复合索引存在——`SHOW INDEX FROM sys_message;` 等能看到 `idx_*_receiver_read` 等索引名。
 - [ ] **备份策略就绪**：每日 mysqldump 定时任务已配置且备份目录可写——手动触发一次并确认备份文件生成、可恢复。
 - [ ] **字符集 utf8mb4**：库与表均为 utf8mb4/utf8mb4_unicode_ci——`SHOW CREATE DATABASE supervision_db;` 确认，并插入中文+emoji 验证。

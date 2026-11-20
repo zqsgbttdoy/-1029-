@@ -72,7 +72,7 @@
 | 文件 | 说明 | 生成方式 |
 |------|------|---------|
 | `backend/target/supervision-site-management-1.0.0.jar` | 后端可执行JAR包 | `mvn clean package -DskipTests` |
-| 24个HTML文件 | 前端静态页面 | 直接复制 |
+| 28个HTML文件 | 前端静态页面（含 building-management.html 建筑详情管理） | 直接复制 |
 | `assets/*.js` | 前端公共脚本（含 `datetime-picker.js` 日期时间选择面板） | 与 HTML 一同复制 |
 
 > 仅前端交互或文案调整（例如旁站起止时间改为点选面板）时，只需覆盖 `assets/` 下相关脚本与对应 HTML，**无需重启后端**；
@@ -265,9 +265,9 @@ systemctl enable nginx
 
 ### 第二步：首次建库流程（必须在启动后端之前完成）
 
-> **重要**：生产环境 `ddl-auto=validate`，应用**不会**自动建表，只做实体与表结构一致性校验。首次部署必须先手动依次执行 `schema.sql`（建表 + 初始数据，当前共 **24 张表**，含现场记录工作流三表 biz_project_member / biz_uploaded_file / biz_field_record_event）和 `schema-indexes.sql`（复合索引），否则启动直接失败。
+> **重要**：生产环境 `ddl-auto=validate`，应用**不会**自动建表，只做实体与表结构一致性校验。首次部署必须先手动依次执行 `schema.sql`（建表 + 初始数据，当前共 **30 张表**，含现场记录工作流三表 biz_project_member / biz_uploaded_file / biz_field_record_event 与建筑空间四表 biz_project_space / biz_space_document / biz_space_document_location / biz_inspection_problem_location）和 `schema-indexes.sql`（复合索引），否则启动直接失败。
 >
-> **存量库升级**：旧版 21 张表的线上库不能重跑 schema.sql，应执行增量迁移脚本 `backend/src/main/resources/schema-field-workflow.sql`（新建上述三张工作流表，并为四类现场记录表补 request_key/lock_version 等新列），否则 validate 校验失败。
+> **存量库升级**：旧版 21/24 张表的线上库不能重跑 schema.sql，应执行增量迁移脚本 `backend/src/main/resources/schema-field-workflow.sql`（新建三张工作流表与四张建筑空间表，并为四类现场记录表补 request_key/lock_version 等新列），否则 validate 校验失败。
 
 ```bash
 # 1. 登录 MySQL（root 仅用于建库授权，应用运行使用专用账号）
@@ -615,7 +615,7 @@ mysqldump -u root -p supervision_db > /opt/supervision/backup/db_$(date +%Y%m%d_
 |------|---------|---------|
 | 页面无法访问 | `systemctl status supervision` | 检查后端是否启动 |
 | prod 启动失败 | 查看启动日志中 ProductionSafetyValidator 的提示 | 按提示补齐/修正必填环境变量（密钥长度、弱密码、CORS 等） |
-| 启动报 validate 失败 | 日志含 Schema-validation 错误 | 首次部署先执行 schema.sql（24 张表）；存量库升级执行 schema-field-workflow.sql 增量脚本 |
+| 启动报 validate 失败 | 日志含 Schema-validation 错误 | 首次部署先执行 schema.sql（30 张表）；存量库升级执行 schema-field-workflow.sql 增量脚本 |
 | API返回404 | `curl http://localhost:8080/api/users` | 检查context-path配置 |
 | 数据库连接失败 | 查看app.log中的错误信息 | 检查MySQL是否启动、环境变量账号密码是否正确 |
 | Nginx 502 Bad Gateway | `curl http://localhost:8080/api/users` | 后端未启动，先启动后端 |

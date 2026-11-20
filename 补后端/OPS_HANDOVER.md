@@ -12,7 +12,7 @@
 
 | 组件 | 端口 | 监听范围 | 进程/服务名 | 作用 |
 | --- | --- | --- | --- | --- |
-| Nginx | **80 / 443** | 公网 | `nginx` | 80 端口 301 跳转 HTTPS；443 托管前端静态页、反代 `/api/`、直出 `/api/uploads/` |
+| Nginx | **80 / 443** | 公网 | `nginx` | 80 端口 301 跳转 HTTPS；443 托管前端静态页、反代 `/api/`；`/api/uploads/` 与 `/uploads/` 一律 403（附件仅经 `/api/files/access` 受控签名短链访问） |
 | 后端 Spring Boot | **8080** | 仅 `127.0.0.1` | `supervision` | REST API，context-path 为 `/api` |
 | MySQL | **3306** | **仅本机 localhost** | `mysql` | 数据库 `supervision_db` |
 
@@ -204,28 +204,31 @@ mysql -h <RDS内网地址> -u supervision_app -p -e "SELECT 1;"
 | `Unknown database 'supervision_db'` | 库不存在 | 重跑 `deploy/init-database.sh` |
 | `Too many connections` | 连接数不足 | MySQL `max_connections` 需 > Druid `max-active(50)`，建议 200 |
 
-#### 故障 C：上传成功但访问图片/附件 404
+#### 故障 C：上传成功但访问图片/附件 404/403
+
+> 附件禁止匿名直出：Nginx 对 `/api/uploads/` 与 `/uploads/` 一律返回 403，原始 URL 仅作存库标识。
+> 预览必须经 `/api/files/access` 签发 120 秒签名短链，再由 `/api/files/content` 验签与业务权限。**不要为上传目录配置 Nginx alias 直出。**
 
 ```bash
-# 1. 确认后端上传目录配置
+# 1. 确认后端上传目录配置（换数据盘后须与实际落盘目录一致）
 sudo grep APP_UPLOAD_DIR /opt/supervision/backend/supervision.env
 
-# 2. 确认 Nginx alias 与上面完全一致（含结尾斜杠）
-sudo grep -A2 "location ^~ /api/uploads/" /etc/nginx/conf.d/supervision.conf
+# 2. 确认 Nginx 保持禁直出策略（期望两处 location 均为 return 403）
+sudo grep -A2 "location ^~ /api/uploads/\|location ^~ /uploads/" /etc/nginx/conf.d/supervision.conf
 
-# 3. 确认物理文件真实存在（URL /api/uploads/20260730/x.jpg → 物理 <APP_UPLOAD_DIR>/20260730/x.jpg）
+# 3. 确认物理文件真实存在（存库 URL /api/uploads/20260730/x.jpg → 物理 <APP_UPLOAD_DIR>/20260730/x.jpg）
 sudo ls -l /opt/supervision/uploads/$(date +%Y%m%d)/ | tail
 
-# 4. 确认目录权限（Nginx 以 www-data 运行，需要读 + 目录可进入）
+# 4. 确认目录权限（仅后端 supervision 用户需读写，Nginx 不读取该目录）
 sudo ls -ld /opt/supervision /opt/supervision/uploads
-# 期望：drwxr-xr-x supervision supervision
+# 期望：drwxr-x--- supervision supervision（750）
 
-# 5. 修复权限
+# 5. 修复属主与权限
 sudo chown -R supervision:supervision /opt/supervision/uploads
-sudo chmod -R 755 /opt/supervision/uploads
+sudo chmod 750 /opt/supervision/uploads
 ```
 
-**根因排序：① `APP_UPLOAD_DIR` 与 Nginx `alias` 不一致（换数据盘后最常见）→ ② 目录权限不足 → ③ 文件确实没落盘（看 app.log 是否有「创建上传目录失败」）。**
+**根因排序：① `APP_UPLOAD_DIR` 与实际落盘目录不一致（换数据盘后最常见）→ ② 目录权限不足（后端无法读取）→ ③ 文件确实没落盘（看 app.log 是否有「创建上传目录失败」）→ ④ 短链过期或无业务权限（403，刷新页面会经 `/api/files/access` 自动重新签发）。**
 
 #### 故障 D：磁盘满（Disk Full）
 
@@ -332,7 +335,7 @@ bash /tmp/deploy/restore.sh /opt/supervision/backups/supervision_db_20260730_020
 # 3. 交互确认：必须输入大写 YES（其他任意输入即取消）
 #    随后输入 MySQL root 密码（恢复涉及 DROP/CREATE TABLE，需要 DDL 权限）
 
-# 4. 脚本结束会打印表数量（预期 24 张，含现场记录工作流 3 张新表）；重启应用
+# 4. 脚本结束会打印表数量（预期 30 张，含现场记录工作流 3 张与建筑空间 4 张新表）；重启应用
 sudo systemctl start supervision
 sudo systemctl status supervision
 ```
@@ -377,7 +380,7 @@ mysql -u root -p -e "DROP DATABASE supervision_db_drill;"
 | 4 | `APP_JWT_SECRET` | JWT 签名密钥 | ≥32 字符，`openssl rand -base64 48` 生成，不得为开发默认值 | 启动失败；泄露则可伪造任意用户令牌 |
 | 5 | `APP_CORS_ALLOWED_ORIGINS` | 允许的跨域来源 | 明确域名含协议，逗号分隔，**禁止 `*`** | 启动失败；配 `*` 被拦截 |
 | 6 | `APP_DEFAULT_RESET_PASSWORD` | 管理员重置用户密码时下发的默认密码 | 强密码，禁止 `123456` | 启动失败 |
-| 7 | `APP_UPLOAD_DIR` | 上传文件物理根目录 | 绝对路径，须与 Nginx `alias` 一致 | 默认落到工作目录 `uploads`，Nginx 取不到文件（404） |
+| 7 | `APP_UPLOAD_DIR` | 上传文件物理根目录 | 绝对路径，仅后端读写（Nginx 不直出），须与实际落盘目录一致 | 默认落到工作目录 `uploads`，换数据盘/迁移后后端读不到历史附件（404） |
 | 8 | `APP_UPLOAD_SIGNING_SECRET` | 附件短时链接独立签名密钥 | ≥32 字符，`openssl rand -base64 48` 单独生成，**不得复用 `APP_JWT_SECRET`**；多实例部署须同一密钥 | 启动失败（`application-prod.yml` 以 `${APP_UPLOAD_SIGNING_SECRET}` 占位注入，缺失即 Spring 快速失败）；泄露可伪造附件访问签名 |
 
 > DEPLOYMENT.md 中的默认值说明仅适用于开发环境，生产统一按本表执行。

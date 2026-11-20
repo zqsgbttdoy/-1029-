@@ -7,7 +7,7 @@
 #   2. 创建 supervision_db 数据库（utf8mb4）
 #   3. 创建 supervision_app@localhost 专用账号，仅授权 supervision_db 库
 #   4. 依次执行 schema.sql 与 schema-indexes.sql（索引脚本必须在建表后执行且只执行一次）
-#   5. SHOW TABLES 计数校验（预期 21 张表）
+#   5. SHOW TABLES 计数校验（预期 30 张表，含 4 张建筑空间表）
 #
 # 使用方法：
 #   bash init-database.sh <schema.sql路径> <schema-indexes.sql路径>
@@ -18,7 +18,7 @@ set -e
 
 DB_NAME="supervision_db"
 DB_USER="supervision_app"
-EXPECTED_TABLES=24
+EXPECTED_TABLES=30
 
 # ---------------- 参数校验 ----------------
 if [ $# -ne 2 ]; then

@@ -243,7 +243,7 @@ bash init-database.sh /tmp/schema.sql /tmp/schema-indexes.sql
 2. 新建专用账号 `supervision_app` 的密码（**请立即记录，步骤 4 要填入 `supervision.env`**）
 3. 再次输入确认
 
-脚本行为：创建 `supervision_db`（`utf8mb4` / `utf8mb4_unicode_ci`）→ 创建 `supervision_app@localhost` 并仅授予该库 `SELECT, INSERT, UPDATE, DELETE` → 执行 `schema.sql` → 执行 `schema-indexes.sql` → `SHOW TABLES` 计数校验（**当前预期 24 张表**，含现场记录工作流三表，不符则退出码 1）。
+脚本行为：创建 `supervision_db`（`utf8mb4` / `utf8mb4_unicode_ci`）→ 创建 `supervision_app@localhost` 并仅授予该库 `SELECT, INSERT, UPDATE, DELETE` → 执行 `schema.sql` → 执行 `schema-indexes.sql` → `SHOW TABLES` 计数校验（**当前预期 30 张表**，含现场记录工作流三表与建筑空间四表，不符则退出码 1）。
 
 > ⚠️ `schema-indexes.sql` **只能执行一次**，重复执行会因索引已存在而报错。线上已有库的索引升级方式见 [./DEPLOYMENT.md](./DEPLOYMENT.md) 第 9 节「存量库索引升级」。
 > ⚠️ 专用账号权限中**不含 DDL**，因此生产 `ddl-auto` 必须为 `validate`（`application-prod.yml` 已固定）。
