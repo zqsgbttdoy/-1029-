@@ -71,6 +71,53 @@ class LocalPersistenceTest {
         }
     }
 
+    @Test void spaceUpgradeOnCopiedDatabaseKeepsOldDataAndSurvivesRestart() throws Exception {
+        Path source = temp.resolve("space-before-upgrade"), upgraded = temp.resolve("space-upgraded-copy");
+        // 只在本测试新建的临时数据库中构造升级前的四表缺失状态。
+        try (var app = start(source)) {
+            JdbcTemplate db = app.getBean(JdbcTemplate.class);
+            db.update("insert into biz_project(name,code,status,manager_id) values ('升级留存项目','SPACE-UPGRADE','active',1)");
+            for (String table : List.of("biz_inspection_problem_location", "biz_space_document_location", "biz_space_document", "biz_project_space")) db.execute("drop table " + table);
+        }
+        Path database = source.resolve("db/supervision.mv.db");
+        byte[] before = Files.readAllBytes(database);
+        Files.createDirectories(upgraded.resolve("db"));
+        Files.copy(database, upgraded.resolve("db/supervision.mv.db"));
+        Files.copy(source.resolve("initialized.marker"), upgraded.resolve("initialized.marker"));
+        long project;
+        try (var app = start(upgraded)) {
+            JdbcTemplate db = app.getBean(JdbcTemplate.class);
+            project = db.queryForObject("select id from biz_project where code='SPACE-UPGRADE'", Long.class);
+            assertEquals(0, db.queryForObject("select count(*) from biz_project_space", Integer.class));
+            db.update("insert into biz_project_space(id,project_id,node_type,scope_key,code,normalized_code,name,id_path,sort_order,status,ever_referenced,lock_version) values (1,?,'building','root','001','001','前导零建筑','/1/',0,'active',true,0)", project);
+            db.update("insert into biz_space_document(id,project_id,name,category,file_path,file_name,file_size,uploader_id,status,request_key,request_hash,lock_version) values (1,?,'留存资料','图纸','/api/uploads/test.pdf','test.pdf',1,1,'active','space-upgrade','hash',0)", project);
+            db.update("insert into biz_space_document_location(project_id,document_id,space_id,path_snapshot) values (?,1,1,'升级留存项目 / 前导零建筑')", project);
+            db.update("insert into biz_inspection_problem_location(project_id,inspection_id,check_item_id,problem_id,space_id,problem_text) values (?,99,'item-1','problem-1',1,'留存问题索引')", project);
+        }
+        try (var app = start(upgraded)) {
+            JdbcTemplate db = app.getBean(JdbcTemplate.class);
+            assertEquals("001", db.queryForObject("select code from biz_project_space where id=1", String.class));
+            assertEquals("留存资料", db.queryForObject("select name from biz_space_document where id=1", String.class));
+            assertEquals("升级留存项目 / 前导零建筑", db.queryForObject("select path_snapshot from biz_space_document_location", String.class));
+            assertEquals("留存问题索引", db.queryForObject("select problem_text from biz_inspection_problem_location", String.class));
+            assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () -> db.update("insert into biz_project_space(project_id,node_type,scope_key,code,normalized_code,name,id_path,sort_order,status,ever_referenced,lock_version) values (?,'building','root','001','001','重复','/2/',0,'active',false,0)", project));
+            assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () -> db.update("insert into biz_space_document_location(project_id,document_id,space_id,path_snapshot) values (?,1,1,'重复')", project));
+        }
+        assertArrayEquals(before, Files.readAllBytes(database), "升级副本不得改动源库备份");
+    }
+
+    @Test void spaceIncrementalDdlIsRepeatableInH2CompatibilityMode() throws Exception {
+        // H2 不支持 MySQL 的位字面量；仅适配默认值，其他 DDL 原样执行，不能替代真实 MySQL 验收。
+        String ddl = new org.springframework.core.io.ClassPathResource("schema-project-spaces.sql").getContentAsString(java.nio.charset.StandardCharsets.UTF_8).replace("DEFAULT b'0'", "DEFAULT FALSE");
+        try (var connection = java.sql.DriverManager.getConnection("jdbc:h2:mem:space-ddl-" + java.util.UUID.randomUUID() + ";MODE=MySQL", "sa", "")) {
+            for (int i = 0; i < 2; i++) org.springframework.jdbc.datasource.init.ScriptUtils.executeSqlScript(connection,
+                    new org.springframework.core.io.support.EncodedResource(new org.springframework.core.io.ByteArrayResource(ddl.getBytes(java.nio.charset.StandardCharsets.UTF_8)), "UTF-8"));
+            try (var tables = connection.getMetaData().getTables(null, null, "BIZ_%", new String[]{"TABLE"})) {
+                int count = 0; while (tables.next()) count++; assertEquals(4, count);
+            }
+        }
+    }
+
     @Test void existingPartialDataIsNeverReseeded() throws Exception {
         Path root = temp.resolve("partial");
         try (var app = start(root)) {

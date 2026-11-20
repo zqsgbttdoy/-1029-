@@ -142,13 +142,27 @@ class FieldWorkflowIntegrationTest {
     }
 
     @Test void dailyChecklistDraftAndSubmissionValidation() throws Exception {
+        // 有问题自动不符合：请求 unchecked 仍归一为不符合，可直接提交保存
         var input = dailyChecklistBody("unchecked", null);
         input.put("startTime", "2026-10-29T08:00:00");
         JsonNode record = create(author, "daily-inspections", input, UUID.randomUUID().toString());
         String path = "/daily-inspections/" + record.path("id").asLong();
-        call(author, post(path + "/submit").header("X-Record-Version", record.path("lockVersion").asLong()), 400);
+        assertEquals("noncompliant", json.readTree(record.path("checklist").asText()).path("items").get(0).path("result").asText());
         record = call(author, body(put(path).header("X-Record-Version", record.path("lockVersion").asLong()), Map.of("endTime", "2026-10-29T09:00:00")), 200);
+        // 未检查（无问题）允许保存与提交；草稿可暂存空白内容，提交仍拦截
+        var unchecked = json.readTree(input.get("checklist").toString());
+        ((com.fasterxml.jackson.databind.node.ObjectNode) unchecked.path("items").get(0)).put("result", "unchecked").putArray("problems");
+        record = call(author, body(put(path).header("X-Record-Version", record.path("lockVersion").asLong()), Map.of("checklist", unchecked.toString())), 200);
+        assertEquals("unchecked", json.readTree(record.path("checklist").asText()).path("items").get(0).path("result").asText());
+        var blank = unchecked.deepCopy();
+        ((com.fasterxml.jackson.databind.node.ObjectNode) blank.path("items").get(0)).put("content", " ");
+        record = call(author, body(put(path).header("X-Record-Version", record.path("lockVersion").asLong()), Map.of("checklist", blank.toString())), 200);
         call(author, post(path + "/submit").header("X-Record-Version", record.path("lockVersion").asLong()), 400);
+        record = call(author, body(put(path).header("X-Record-Version", record.path("lockVersion").asLong()), Map.of("checklist", unchecked.toString())), 200);
+        // submit 会提升乐观锁版本，后续继续编辑须接住返回记录
+        record = submit(record, "daily-inspections");
+        assertEquals("recorded", record.path("status").asText());
+        // 零问题的不符合项允许提交
         var noProblems = json.readTree(input.get("checklist").toString());
         ((com.fasterxml.jackson.databind.node.ObjectNode) noProblems.path("items").get(0)).put("result", "noncompliant").putArray("problems");
         record = call(author, body(put(path).header("X-Record-Version", record.path("lockVersion").asLong()), Map.of("checklist", noProblems.toString())), 200);
@@ -157,10 +171,13 @@ class FieldWorkflowIntegrationTest {
             var bad = dailyChecklistBody("compliant", null); bad.put("workerCount", number);
             call(author, body(post("/daily-inspections").header("Idempotency-Key", UUID.randomUUID().toString()), bad), 400);
         }
-        for (String raw : List.of("{bad", "{\"version\":2,\"items\":[]}", input.get("checklist").toString().replace("unchecked", "invalid"))) {
+        for (String raw : List.of("{bad", input.get("checklist").toString().replace("unchecked", "invalid"))) {
             var bad = dailyChecklistBody("compliant", null); bad.put("checklist", raw);
             call(author, body(post("/daily-inspections").header("Idempotency-Key", UUID.randomUUID().toString()), bad), 400);
         }
+        // v2 空清单合法：新客户端结构直接接收
+        var emptyV2 = dailyChecklistBody("compliant", null); emptyV2.put("checklist", "{\"version\":2,\"items\":[]}");
+        assertEquals("recorded", submit(create(author, "daily-inspections", emptyV2, UUID.randomUUID().toString()), "daily-inspections").path("status").asText());
         // 巡检时间已合并为单一“巡检时间”：历史 endTime 仍可接收，但不再参与先后校验或阻断提交
         var merged = dailyChecklistBody("compliant", null);
         merged.put("startTime", "2026-10-29T10:00:00"); merged.put("endTime", "2026-10-29T09:00:00");

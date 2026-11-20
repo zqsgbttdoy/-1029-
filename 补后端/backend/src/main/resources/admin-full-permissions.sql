@@ -55,13 +55,16 @@ INSERT INTO sys_permission (name, code, module, description, parent_id, sort_ord
 SELECT '系统设置', 'menu:system', 'system', '操作日志、消息中心、工作标准配置', NULL, 7, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM sys_permission WHERE code = 'menu:system');
 
--- 5. 功能页面权限（24 个，与左侧导航菜单一一对应；description 为页面文件名）
+-- 5. 功能页面权限（25 个，与左侧导航菜单一一对应；description 为页面文件名）
 INSERT INTO sys_permission (name, code, module, description, parent_id, sort_order, create_time, update_time)
 SELECT '仪表盘', 'page:index', p.module, 'index.html', p.id, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM sys_permission p
 WHERE p.code = 'menu:home' AND NOT EXISTS (SELECT 1 FROM sys_permission x WHERE x.code = 'page:index');
 INSERT INTO sys_permission (name, code, module, description, parent_id, sort_order, create_time, update_time)
 SELECT '项目台账', 'page:project-ledger', p.module, 'project-ledger.html', p.id, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM sys_permission p
 WHERE p.code = 'menu:project' AND NOT EXISTS (SELECT 1 FROM sys_permission x WHERE x.code = 'page:project-ledger');
+INSERT INTO sys_permission (name, code, module, description, parent_id, sort_order, create_time, update_time)
+SELECT '建筑详情管理', 'page:building-management', p.module, 'building-management.html', p.id, 2, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM sys_permission p
+WHERE p.code = 'menu:project' AND NOT EXISTS (SELECT 1 FROM sys_permission x WHERE x.code = 'page:building-management');
 INSERT INTO sys_permission (name, code, module, description, parent_id, sort_order, create_time, update_time)
 SELECT '日常巡检', 'page:daily-inspection', p.module, 'daily-inspection.html', p.id, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM sys_permission p
 WHERE p.code = 'menu:field' AND NOT EXISTS (SELECT 1 FROM sys_permission x WHERE x.code = 'page:daily-inspection');
@@ -136,7 +139,7 @@ FROM sys_role r, sys_permission p
 WHERE r.code = 'admin'
   AND NOT EXISTS (SELECT 1 FROM sys_role_permission rp WHERE rp.role_id = r.id AND rp.permission_id = p.id);
 
--- 7. 核验（期望：status=active，is_admin=1，permission_total 与 admin_bound 相等，首次执行均为 31）
+-- 7. 核验（期望：status=active，is_admin=1，permission_total 与 admin_bound 相等，首次执行均为 32）
 SELECT u.id, u.name, u.status,
        (SELECT COUNT(*) FROM sys_user_role ur JOIN sys_role r ON r.id = ur.role_id
          WHERE ur.user_id = u.id AND r.code = 'admin' AND r.status = 'active') AS is_admin,

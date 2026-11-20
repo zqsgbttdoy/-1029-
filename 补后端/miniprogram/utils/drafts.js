@@ -60,7 +60,7 @@ function create(kind, body, server) {
         recordMeta: recordMeta(server), state: syncedState(kind, server.status), updatedAt: Date.now() }));
     }
   }
-  if (!server && kind === 'daily-inspections' && body.checklist) body = Object.assign({}, body, { checklist: C.stringify(C.writable(body.checklist)) });
+  if (!server && kind === 'daily-inspections' && body.checklist) body = Object.assign({}, body, { checklist: C.stringify(C.copyForDraft(body.checklist)) });
   return save({ localId: id(), ownerId: uid, kind, body, media: [], localRevision: 1,
     serverId: server && server.id || null, version: server && server.lockVersion,
     serverStatus: server && server.status || 'draft', rejectReason: server && server.rejectReason || '', requestId: id(), dirty: !server,
@@ -195,7 +195,7 @@ async function synchronize(localId, uid, options) {
     if (api.userId() === uid) {
       draft = get(localId, uid); draft.state = error.code === 409 ? '内容冲突' : '同步失败'; draft.error = error.message;
       // 服务端明确拒绝且未写入时，允许纠正正文；网络错误仍重放原请求。
-      if ([400, 413, 415, 422].includes(error.code)) draft.pending = null;
+      if ([400, 403, 404, 413, 415, 422].includes(error.code)) draft.pending = null;
       // 冲突请求保留，必须人工核对，不自动使用服务器新版本覆盖。
       save(draft, uid);
     }

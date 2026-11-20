@@ -10,3 +10,6 @@
 .inspection-panel-head button { margin:0; }
 .inspection-panel-body { flex:1; height:0; box-sizing:border-box; padding:24rpx; }
 .inspection-panel-footer button { flex:1; margin:0; }
+.inspection-space-overlay { z-index:110; }
+.space-location { color:#315e87; word-break:break-all; padding:12rpx 0; }
+.inspection-space-overlay input { border:1rpx solid #cbd5e1; padding:18rpx; border-radius:10rpx; }

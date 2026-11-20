@@ -28,14 +28,16 @@
       const read = context.readOnly;
       if (error) { host.innerHTML = '<h3>检查项</h3><p role="alert">' + esc(error) + '</p><pre>' + esc(context.raw()) + '</pre>'; return; }
       host.innerHTML = '<div class="ic-toolbar"><h3>检查项</h3>' + (read ? '' : btn('add', '添加检查项') + btn('delete-selected', '删除勾选项')) + '</div>'
-        + '<p class="ic-stats" data-ic-summary role="status"></p><p class="fd-hint">检查项手动添加。提交前请为每项选择检查结果；点击“问题”即可直接填写问题说明，无需再次添加。</p>'
+        + '<p class="ic-stats" data-ic-summary role="status"></p><p class="fd-hint">检查项手动添加。未检查也可保存提交；确认问题后该项自动记为不符合。关联位置在检查内容下方选择，该项全部问题继承同一位置。</p>'
         + '<p class="fd-error" data-ic-error role="alert" tabindex="-1"></p>'
         + (data.items.length ? '<table class="ic-table"><thead><tr><th>选择</th><th>检查内容</th><th>检查结果</th><th>现场照片</th><th>问题与操作</th></tr></thead><tbody>'
           + data.items.map((item, index) => '<tr data-ic-id="' + esc(item.id) + '"><td data-label="序号">' + (read ? '' : '<input type="checkbox" data-ic-select="' + item.id + '" aria-label="勾选第 ' + (index + 1) + ' 项"' + (selected.has(item.id) ? ' checked' : '') + '> ') + (index + 1) + '</td>'
-            + '<td>' + field('content', '检查内容（提交必填）', item.content, read) + '</td>'
-            + '<td><fieldset class="ic-results"><legend>检查结果</legend>' + Object.keys(C.results).map(result => '<label><input type="radio" name="result-' + item.id + '" data-ic-field="result" value="' + result + '"' + (item.result === result ? ' checked' : '') + (read ? ' disabled' : '') + '> ' + C.results[result] + '</label>').join('') + '</fieldset></td>'
+            + '<td>' + field('content', '检查内容（提交必填）', item.content, read)
+              + '<div class="ic-space-tags">' + (C.locationIds(item).map(id => '<span>' + esc((item.spaceSnapshots || []).find(s => s.spaceId === id)?.path || ('位置 #' + id)) + (read ? '' : btn('remove-location', '×', 'data-space-id="' + id + '" aria-label="移除此位置"')) + '</span>').join('') || '<span>未关联位置</span>') + '</div>'
+              + (read ? '' : btn('locations', '选择关联位置')) + '</td>'
+            + '<td><fieldset class="ic-results"><legend>检查结果</legend>' + Object.keys(C.results).map(result => '<label><input type="radio" name="result-' + item.id + '" data-ic-field="result" value="' + result + '"' + (item.result === result ? ' checked' : '') + (read || (item.problems.length && result !== 'noncompliant') ? ' disabled' : '') + '> ' + C.results[result] + '</label>').join('') + '</fieldset></td>'
             + '<td class="ic-photos">' + photoCell(item, read) + '</td>'
-            + '<td class="ic-actions">' + btn('problems', '问题（' + item.problems.length + '）') + (read ? '' : btn('delete', '删除此项')) + '</td></tr>').join('') + '</tbody></table>'
+            + '<td class="ic-actions"><span class="ic-problem-count">问题数量：' + item.problems.length + '</span>' + btn('problems', '问题（' + item.problems.length + '）') + (read ? '' : btn('delete', '删除此项')) + '</td></tr>').join('') + '</tbody></table>'
           : '<div class="ic-empty">未录入检查项' + (read ? '' : '，点击“添加检查项”开始逐项记录。') + '</div>')
         + '<div data-ic-panel></div><pre class="ic-print">' + esc(C.format(JSON.stringify(data))) + '</pre>';
       summary();
@@ -76,6 +78,7 @@
       }
       if (!el.dataset.icField || panel) return;
       const item = data.items.find(i => i.id === el.closest('[data-ic-id]').dataset.icId);
+      if (el.dataset.icField === 'result' && item.problems.length && el.value !== 'noncompliant') throw new Error('该检查项已确认问题，结果只能是不符合；请先移除问题后再改判');
       item[el.dataset.icField] = el.value;
       changed();
     }
@@ -113,6 +116,23 @@
         if (!item) return;
         item.photos = (item.photos || []).filter(f => f.url !== el.dataset.url); changed(); render(); return;
       }
+      if (action === 'locations') {
+        guard();
+        const item = data.items.find(i => i.id === el.closest('[data-ic-id]').dataset.icId);
+        const projectId = context.projectId && context.projectId();
+        // 异步失效保护：换项目、记录切换或检查项删除后，迟到确认不得回填
+        const valid = () => editable() && data.items.includes(item) && context.projectId() === projectId;
+        const result = await SpacePicker.open({ projectId, ids: C.locationIds(item), snapshots: item.spaceSnapshots || [], valid });
+        if (result && valid()) { item.spaceIds = result.ids; item.spaceSnapshots = result.snapshots; changed(); render(); }
+        return;
+      }
+      if (action === 'remove-location') {
+        guard(); const item = data.items.find(i => i.id === el.closest('[data-ic-id]').dataset.icId);
+        if (!item) return;
+        const id = Number(el.dataset.spaceId);
+        item.spaceIds = C.locationIds(item).filter(v => v !== id); item.spaceSnapshots = (item.spaceSnapshots || []).filter(s => s.spaceId !== id);
+        changed(); render(); return;
+      }
       if (action === 'delete' || action === 'delete-selected') {
         guard();
         const before = JSON.stringify(data);
@@ -134,7 +154,10 @@
         const id = el.closest('[data-problem-id]').dataset.problemId;
         panel.problems = panel.problems.filter(p => p.id !== id); panel.dirty = true; renderPanel();
       } else if (action === 'confirm-problems') {
-        const next = C.clone(data); next.items.find(i => i.id === panel.itemId).problems = panel.problems;
+        const next = C.clone(data); const item = next.items.find(i => i.id === panel.itemId);
+        item.problems = panel.problems;
+        // 确认问题后自动不符合；删除最后一个问题保留原结果，不自动判为符合
+        if (item.problems.length) item.result = 'noncompliant';
         C.validate(next, false); data = next; changed(); const itemId = panel.itemId; panel = null; render(); focusProblemButton(itemId);
       }
     }
@@ -147,9 +170,12 @@
     }
     function renderPanel(focusProblemId) {
       const p = panel, read = context.readOnly;
+      const owner = data.items.find(i => i.id === p.itemId);
       const box = host.querySelector('[data-ic-panel]');
       box.innerHTML = '<div class="ic-overlay"><div class="fd-modal ic-dialog" role="dialog" aria-modal="true" aria-label="检查项问题"><div class="fd-header"><h3 class="fd-title">检查项问题</h3>' + btn('cancel-problems', '关闭') + '</div><div class="fd-body">'
-        + '<p class="ic-context">' + esc(p.content || '尚未填写检查内容') + '</p><p class="fd-hint">问题确认后仅回填本机草稿，仍需保存巡视。发现人由服务器按登录身份记录。</p>'
+        + '<p class="ic-context">' + esc(p.content || '尚未填写检查内容') + '</p>'
+        + '<p class="ic-space-readonly">所属检查项位置：' + esc(C.locationText(owner || {})) + '</p>'
+        + '<p class="fd-hint">问题确认后仅回填本机草稿，仍需保存巡视。发现人由服务器按登录身份记录。位置在检查项上维护，问题自动继承。</p>'
         + '<p class="fd-error" data-ic-error role="alert" tabindex="-1"></p>'
         + p.problems.map((problem, index) => '<div class="ic-problem" data-problem-id="' + problem.id + '"><h4>问题 ' + (index + 1) + '</h4>'
           + field('description', '问题说明', problem.description, read, true)
@@ -176,6 +202,13 @@
     };
     function guard() { if (error) throw new Error(error); if (panel) throw new Error('请先确认或取消检查项的问题编辑，再保存、提交或离开巡视'); }
     render();
-    return { guard, hasUnsaved: () => !!panel && panel.dirty, destroy() { alive = false; panel = null; host.onkeydown = null; }, print() { guard(); const p = host.querySelector('.ic-print'); p.textContent = C.format(context.raw()); } };
+    function locate(itemId, problemId) {
+      const item = data && data.items.find(i => (!itemId || i.id === itemId) && i.problems.some(p => p.id === problemId));
+      if (!item) { showError(new Error('来源问题已删除或已变化，请查看当前巡检内容')); return; }
+      panel = { itemId: item.id, content: item.content, problems: C.clone(item.problems), dirty: false }; renderPanel();
+      const el = Array.from(host.querySelectorAll('[data-problem-id]')).find(el => el.dataset.problemId === problemId);
+      if (el) { el.classList.add('space-highlight'); el.scrollIntoView({ block: 'center' }); }
+    }
+    return { guard, locate, hasUnsaved: () => !!panel && panel.dirty, destroy() { alive = false; panel = null; host.onkeydown = null; }, print() { guard(); const p = host.querySelector('.ic-print'); p.textContent = C.format(context.raw()); } };
   };
 })();

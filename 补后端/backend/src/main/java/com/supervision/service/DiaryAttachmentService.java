@@ -27,6 +27,7 @@ public class DiaryAttachmentService {
     private final FieldRecordVisibility visibility;
     private final ObjectMapper mapper;
     private final DiaryResourceResolver diaryResources;
+    private final InspectionChecklist checklists;
 
     @Transactional(readOnly = true)
     public Map<String, Object> dailyWorkbench(Long projectId, LocalDate date) {
@@ -65,7 +66,8 @@ public class DiaryAttachmentService {
             item.put("manageCount", record.getManageCount());
             item.put("inspectionContent", record.getContent());
             item.put("issues", record.getIssues());
-            item.put("checklist", record.getChecklist());
+            // 日记同步消费规范化 v2 副本（位置归属检查项），不修改数据库原文
+            item.put("checklist", checklists.view(record.getChecklist()));
             item.put("syncPhotos", syncPhotos(record));
             List<Map<String, Object>> files = new ArrayList<>();
             diaryResources.files(record).forEach((file, name) -> {

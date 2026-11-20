@@ -375,6 +375,7 @@ async function setupPc(kind = 'supervision-diaries', search = '', projects = [{ 
     location: { origin: 'https://test.invalid', search }, crypto: require('node:crypto').webcrypto, URLSearchParams,
     sessionStorage: { get length() { return values.size; }, key: i => [...values.keys()][i], getItem: k => values.get(k), setItem: (k, v) => values.set(k, v), removeItem: k => values.delete(k) },
     Blob, URL: { createObjectURL: blob => { state.blob = blob; return 'blob:test'; }, revokeObjectURL() {} },
+    confirm: message => { state.projectConfirms = (state.projectConfirms || []).concat(message); return state.confirmResult !== false; },
     setTimeout: () => 0, console, addEventListener(name, fn) { state[name] = fn; }, print() { if (state.onPrint) state.onPrint(); } };
   context.window = context; context.FieldSchema = schema; context.InspectionChecklist = C; context.DailyInspectionSync = DailySync;
   context.DiaryLinks = require('../utils/diary-links');
@@ -386,15 +387,17 @@ async function setupPc(kind = 'supervision-diaries', search = '', projects = [{ 
   return Object.assign(state, { nodes, values, actions: context.testActions });
 }
 
-// 执行安全日志页面的真实脚本，验证独立版本链和保存目标，不依赖静态示例数据。
+// 执行安全日志页面的真实脚本，验证独立版本链、保存目标与权限驱动操作，不依赖静态示例数据。
 function setupSafety() {
   const html = fs.readFileSync(path.join(__dirname, '../../safety-log.html'), 'utf8');
   const source = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m => m[1]).find(s => s.includes('function mapLog'));
-  const nodes = {}, state = { calls: [], uid: 1 };
+  const nodes = {}, state = { calls: [], queries: [], toasts: [], uid: 1 };
   let elementSeq = 0;
   function node(id) {
     return nodes[id] || (nodes[id] = { id, value: '', textContent: '', innerHTML: '', style: {}, dataset: {}, children: [],
-      classList: { add() {}, remove() {}, toggle() {} }, setAttribute(name, value) { this[name] = value; }, getAttribute(name) { return this[name]; },
+      classList: (() => { const classes = new Set(); return { add(c) { classes.add(c); }, remove(c) { classes.delete(c); },
+        toggle(c, force) { const on = force === undefined ? !classes.has(c) : !!force; on ? classes.add(c) : classes.delete(c); return on; }, contains(c) { return classes.has(c); } }; })(),
+      setAttribute(name, value) { this[name] = value; }, getAttribute(name) { return this[name]; },
       addEventListener() {}, insertAdjacentHTML(where, value) { this.innerHTML += value; }, appendChild(child) { this.children.push(child); return child; },
       insertBefore(child) { this.children.unshift(child); return child; }, querySelector() { return null; }, querySelectorAll() { return []; }, remove() {}, focus() {} });
   }
@@ -405,19 +408,33 @@ function setupSafety() {
     }, querySelectorAll() { return []; } };
   const context = { document, location: { search: '' }, URLSearchParams, console, setTimeout: () => 0 };
   context.window = context;
-  vm.runInNewContext(source + '\n;window.testSafety = { mapLog, loadSafetyVersions, buildViewVersionPanel, openEditModal, saveLog,' +
-    ' setRecords(value) { tableData = value; filteredData = value; }, setEditing(value) { editingRecord = value; }, getEditing: () => editingRecord };', context, { filename: 'safety-log.html' });
-  const App = { getUser: () => ({ userId: state.uid, userName: '当前账号' }), confirm: async () => true, toast() {}, tableLoading() {},
+  vm.runInNewContext(source + '\n;window.testSafety = { mapLog, loadSafetyVersions, buildViewVersionPanel, openEditModal, saveLog, loadData, loadProjects, applyMineFilter, resetFilters,' +
+    ' safetyRowActions, safetyOwn, safetyCanReview, ensureSafetyReview, approveLog, rejectLog, approveViewRecord, rejectViewRecord, viewDetail, confirmDelete, executeDelete,' +
+    ' setRecords(value) { tableData = value; filteredData = value; }, setEditing(value) { editingRecord = value; }, getEditing: () => editingRecord, getFiltered: () => filteredData, getReviewMap: () => safetyReviewMap, el(id) { return document.getElementById(id); } };', context, { filename: 'safety-log.html' });
+  const App = { getUser: () => ({ userId: state.uid, userName: '当前账号' }), confirm: async () => state.confirmResult !== false,
+    prompt: async () => state.promptResult === undefined ? '测试退回原因' : state.promptResult,
+    toast(msg, type) { state.toasts.push({ msg, type }); }, tableLoading() {},
     escape: value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]),
-    apiGetPage: async () => ({ list: [], total: 0 }),
+    apiGetPage: async (path, params = {}) => {
+      state.queries.push({ path, params: copy(params) });
+      if (path === '/projects') return { list: copy(state.projects || []), total: (state.projects || []).length };
+      const rows = (state.records || []).filter(r => (!params.projectId || String(r.projectId) === String(params.projectId))
+        && (!params.status || r.status === params.status) && (!params.code || String(r.code || '').includes(params.code)));
+      return copy({ list: rows, total: rows.length });
+    },
     async apiFetch(path, opts) {
       state.calls.push({ path, opts: copy(opts) });
+      // 审核授权与日记/日志同源：/field/summary 的 canReview（项目级）
+      if (path.startsWith('/field/summary')) {
+        if (state.summaryError) throw new Error(state.summaryError);
+        return { canReview: !!state.canReview };
+      }
       if (path.endsWith('/new-version')) return copy(state.revision);
       if (path.endsWith('/versions')) return copy(state.versions);
       if (opts && opts.method === 'PUT') return copy(opts.body);
       return {};
     } };
-  context.App = App; context.loadData = () => Promise.resolve();
+  context.App = App;
   return Object.assign(state, { nodes, actions: context.testSafety });
 }
 function safetyVersions() {
@@ -450,6 +467,141 @@ test('电脑安全日志驳回后打开真实V2并只写新ID，冻结原件不�
   await s.actions.saveLog('draft', '不应保存');
   assert.match(s.nodes.safetyFormError.textContent, /原版本已冻结/); assert.equal(s.calls.length, 0);
   assert.equal(s.versions[0].content, 'V1安全正文');
+});
+
+// 安全日志与日记/日志统一交互：移除角色切换，按钮由本人+状态+项目审核授权动态决定
+function safetyRowRecords() {
+  return [
+    { id: 11, projectId: 2, logDate: '2026-10-30', authorId: 1, status: 'draft', version: 0, code: 'AQ-11' },
+    { id: 12, projectId: 2, logDate: '2026-10-30', authorId: 5, status: 'draft', version: 0, code: 'AQ-12' },
+    { id: 13, projectId: 2, logDate: '2026-10-29', authorId: 1, status: 'submitted', version: 1, code: 'AQ-13' },
+    { id: 14, projectId: 2, logDate: '2026-10-28', authorId: 5, status: 'submitted', version: 1, code: 'AQ-14' },
+    { id: 15, projectId: 2, logDate: '2026-10-27', authorId: 1, status: 'rejected', version: 1, code: 'AQ-15' },
+    { id: 16, projectId: 2, logDate: '2026-10-26', authorId: 1, status: 'approved', version: 1, code: 'AQ-16' },
+    { id: 17, projectId: 2, logDate: '2026-10-25', authorId: 5, status: 'approved', version: 1, code: 'AQ-17' }
+  ];
+}
+test('安全日志页面移除角色切换控件，改用统一筛选与权限驱动操作', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../../safety-log.html'), 'utf8');
+  for (const token of ['role-toggle', 'switchRole', 'roleActionMap', 'currentRole', '当前视角']) assert.ok(!html.includes(token), '不应残留角色切换：' + token);
+  for (const token of ['id="mineFilter"', 'id="safetyViewApprove"', 'id="safetyViewReject"', 'safetyRowActions', 'ensureSafetyReview']) assert.ok(html.includes(token), '缺少新交互元素：' + token);
+});
+test('安全日志行内按钮按本人/状态/项目审核授权显示，与日记日志范式一致', async () => {
+  const s = setupSafety(); s.canReview = true;
+  s.projects = [{ id: 2, name: '测试工程' }]; s.records = safetyRowRecords();
+  await s.actions.loadProjects();
+  await s.actions.loadData();
+  assert.ok(s.calls.some(c => c.path.startsWith('/field/summary') && c.path.includes('projectId=2')), '审核授权取自 /field/summary 的 canReview');
+  const rows = s.nodes['query:tbody'].innerHTML.split('<tr ').slice(1);
+  assert.equal(rows.length, 7);
+  assert.ok(rows[0].includes('继续编辑') && rows[0].includes('openEditModal(1)') && rows[0].includes('confirmDelete(1)'), '本人草稿可继续编辑与删除');
+  assert.ok(!rows[0].includes('approveLog'), '草稿不显示审核按钮');
+  assert.ok(!rows[1].includes('openEditModal(2)') && !rows[1].includes('confirmDelete(2)'), '他人草稿不显示编辑/删除');
+  assert.ok(rows[1].includes('viewDetail(2)') && rows[1].includes('exportWordRow(2)'), '他人记录仍可查看/导出');
+  assert.ok(rows[2].includes('approveLog(3)') && rows[2].includes('rejectLog(3)') && rows[2].includes('审核通过') && rows[2].includes('退回修改'), '有审核权时待审核记录显示审核按钮');
+  assert.ok(!rows[2].includes('openEditModal(3)'), '待审核正文锁定，不提供编辑');
+  assert.ok(rows[3].includes('approveLog(4)'), '审核人可处理他人提交的待审核记录');
+  assert.ok(rows[4].includes('修订后重提') && rows[4].includes('openEditModal(5)'), '本人驳回记录走修订入口');
+  assert.ok(rows[5].includes('建立修订稿') && rows[5].includes('openEditModal(6)'), '本人已通过记录可建立修订稿');
+  assert.ok(!rows[6].includes('openEditModal(7)'), '他人已通过记录不显示修订入口');
+});
+test('安全日志无项目审核权或授权取数失败时不显示审核按钮', async () => {
+  const s = setupSafety(); s.canReview = false;
+  s.projects = [{ id: 2, name: '测试工程' }];
+  s.records = [{ id: 13, projectId: 2, logDate: '2026-10-29', authorId: 5, status: 'submitted', version: 1 }];
+  await s.actions.loadProjects(); await s.actions.loadData();
+  assert.ok(!s.nodes['query:tbody'].innerHTML.includes('approveLog'), '无审核权不显示通过/退回');
+  s.canReview = true; s.summaryError = '统计接口异常';
+  await s.actions.loadData();
+  assert.ok(!s.nodes['query:tbody'].innerHTML.includes('approveLog'), '授权取数失败按无权限收敛');
+  assert.equal(s.actions.safetyCanReview(2), false);
+});
+test('安全日志审核通过/退回修改按权限执行，越权与终态被拦截', async () => {
+  const s = setupSafety(); s.canReview = true;
+  s.projects = [{ id: 2, name: '测试工程' }];
+  s.records = [
+    { id: 13, projectId: 2, logDate: '2026-10-29', authorId: 5, status: 'submitted', version: 1 },
+    { id: 16, projectId: 2, logDate: '2026-10-26', authorId: 1, status: 'approved', version: 1 }
+  ];
+  await s.actions.loadProjects(); await s.actions.loadData();
+  await s.actions.approveLog(1);
+  let call = s.calls.find(c => c.path === '/safety-logs/13/approve');
+  assert.ok(call && call.opts.method === 'POST' && call.opts.body.status === 'approved');
+  assert.ok(s.toasts.some(t => t.msg === '已审核通过'));
+  s.calls.length = 0;
+  await s.actions.rejectLog(1);
+  call = s.calls.find(c => c.path === '/safety-logs/13/approve');
+  assert.ok(call && call.opts.body.status === 'rejected' && call.opts.body.rejectReason === '测试退回原因');
+  assert.ok(s.toasts.some(t => t.msg === '已退回修改'));
+  s.calls.length = 0; s.toasts.length = 0;
+  await s.actions.approveLog(2);
+  assert.equal(s.calls.filter(c => c.path.endsWith('/approve')).length, 0, '终态记录不得审批');
+  assert.ok(s.toasts.some(t => /只有已提交状态/.test(t.msg)));
+  s.canReview = false; await s.actions.loadData();
+  s.calls.length = 0; s.toasts.length = 0;
+  await s.actions.approveLog(1);
+  assert.equal(s.calls.filter(c => c.path.endsWith('/approve')).length, 0, '无审核权不得审批');
+  assert.ok(s.toasts.some(t => /没有该项目的审核权限/.test(t.msg)));
+});
+test('安全日志详情弹窗按权限动态显示审核通过/退回修改', async () => {
+  const s = setupSafety(); s.canReview = true;
+  s.projects = [{ id: 2, name: '测试工程' }];
+  s.versions = [{ id: 21, projectId: 2, logDate: '2026-10-29', authorId: 5, status: 'submitted', version: 1, content: '待审核正文', photos: '[]', attachments: '[]' }];
+  await s.actions.loadProjects();
+  await s.actions.viewDetail(0, 21);
+  assert.equal(s.nodes.safetyViewApprove.style.display, '', '有审核权的待审核详情显示审核按钮');
+  assert.equal(s.nodes.safetyViewReject.style.display, '');
+  await s.actions.approveViewRecord();
+  assert.ok(s.calls.some(c => c.path === '/safety-logs/21/approve' && c.opts.body.status === 'approved'));
+  assert.equal(s.nodes.viewModal.classList.contains('show'), false, '审批后关闭详情并刷新列表');
+  const t = setupSafety(); t.canReview = false; t.projects = s.projects; t.versions = s.versions;
+  await t.actions.loadProjects(); await t.actions.viewDetail(0, 21);
+  assert.equal(t.nodes.safetyViewApprove.style.display, 'none', '无审核权隐藏详情审核按钮');
+  const u = setupSafety(); u.canReview = true; u.projects = s.projects;
+  u.versions = [{ ...s.versions[0], status: 'approved' }];
+  await u.actions.loadProjects(); await u.actions.viewDetail(0, 21);
+  assert.equal(u.nodes.safetyViewApprove.style.display, 'none', '已通过记录即使有审核权也隐藏');
+});
+test('安全日志统一项目+状态筛选并支持仅本人，不按角色预设列表范围', async () => {
+  const s = setupSafety(); s.canReview = true;
+  s.projects = [{ id: 2, name: '测试工程' }, { id: 3, name: '另一工程' }];
+  s.records = [
+    { id: 11, projectId: 2, logDate: '2026-10-30', authorId: 1, status: 'draft', version: 0, code: 'AQ-11' },
+    { id: 12, projectId: 2, logDate: '2026-10-30', authorId: 5, status: 'draft', version: 0, code: 'AQ-12' },
+    { id: 13, projectId: 3, logDate: '2026-10-29', authorId: 1, status: 'submitted', version: 1, code: 'AQ-13' }
+  ];
+  await s.actions.loadProjects();
+  s.actions.el('projectFilter').value = '2'; s.actions.el('statusFilter').value = 'draft'; s.actions.el('searchInput').value = 'AQ';
+  await s.actions.loadData();
+  const q = s.queries.filter(x => x.path === '/records/safety-logs').pop();
+  assert.equal(q.params.projectId, '2'); assert.equal(q.params.status, 'draft'); assert.equal(q.params.code, 'AQ');
+  assert.equal(q.params.authorId, undefined, '列表请求不带角色/作者预设');
+  assert.equal(s.actions.getFiltered().length, 2);
+  s.nodes.mineFilter.checked = true; s.actions.applyMineFilter();
+  assert.deepEqual(s.actions.getFiltered().map(d => d.id), [11], '仅本人在服务端筛选结果上叠加');
+  assert.ok(!s.nodes['query:tbody'].innerHTML.includes('AQ-12'));
+  await s.actions.resetFilters();
+  assert.equal(s.nodes.mineFilter.checked, false);
+  assert.equal(s.actions.getFiltered().length, 3, '重置后恢复全部可见记录');
+});
+test('安全日志他人草稿不可编辑或删除，本人草稿删除仍走原接口', async () => {
+  const s = setupSafety(); s.canReview = true;
+  s.projects = [{ id: 2, name: '测试工程' }];
+  s.records = [
+    { id: 12, projectId: 2, logDate: '2026-10-30', authorId: 5, status: 'draft', version: 0 },
+    { id: 11, projectId: 2, logDate: '2026-10-30', authorId: 1, status: 'draft', version: 0 }
+  ];
+  await s.actions.loadProjects(); await s.actions.loadData();
+  s.calls.length = 0;
+  await s.actions.openEditModal(1);
+  assert.equal(s.calls.length, 0, '他人草稿不发起修订/版本请求');
+  assert.ok(s.toasts.some(t => /仅填写本人/.test(t.msg)));
+  s.actions.confirmDelete(1); s.actions.executeDelete();
+  assert.equal(s.calls.filter(c => c.opts && c.opts.method === 'DELETE').length, 0, '他人草稿不得删除');
+  assert.ok(s.toasts.some(t => /仅本人草稿可以删除/.test(t.msg)));
+  s.actions.confirmDelete(2); s.actions.executeDelete();
+  await new Promise(r => setImmediate(r));
+  assert.ok(s.calls.some(c => c.path === '/safety-logs/11' && c.opts.method === 'DELETE'), '本人草稿删除仍走原接口');
 });
 
 test('电脑端日记九项正文直显、项目日期带入、提示不自动成为正文', async () => {
@@ -996,7 +1148,7 @@ test('共享字段补丁只补空白原值、不修改输入且拒绝元数据�
   assert.deepEqual(schema.logPrefillPatch(original, values, ['safetyIssues']), { inspection: '检查\n原文' });
   assert.deepEqual(original, before);
 });
-test('电脑端新建日志不再自动预填，引用面板手动复制仅写入对应字段值', async () => {
+test('电脑端新建日志自动展开引用面板但不自动复制，手动复制仅写入对应字段值', async () => {
   const s = await setupPc('supervision-logs'); s.enableControls();
   s.refDiaries = [
     { id: 31, projectId: 2, diaryDate: schema.today(), code: 'DIARY-31', authorId: 5, authorName: '日记作者', status: 'approved',
@@ -1007,10 +1159,10 @@ test('电脑端新建日志不再自动预填，引用面板手动复制仅写�
   ];
   await s.actions.create(); await tick();
   assert.equal(prefillCalls(s).length, 0);
-  assert.equal(s.queries.filter(q => q.path === '/supervision-diaries').length, 0);
-  assert.equal(s.nodes.fwPrefill.hidden, false); assert.equal(s.nodes.fwLogRef.hidden, true);
-  await s.nodes.fwPrefill.onclick(); await tick();
+  const d = s.actions.getDraft();
+  // 新建即自动展开引用面板并默认按日志当日筛选，无需寻找入口；但不自动复制任何字段
   assert.equal(s.actions.getLogRef().open, true); assert.equal(s.nodes.fwLogRef.hidden, false);
+  assert.ok(!d.body.safetyIssues); assert.ok(!d.body.construction);
   assert.deepEqual(s.actions.getLogRef().list.map(r => r.id), [31]);
   const query = s.queries.find(q => q.path === '/supervision-diaries');
   assert.equal(query.params.projectId, 2); assert.equal(query.params.status, 'approved');
@@ -1022,7 +1174,6 @@ test('电脑端新建日志不再自动预填，引用面板手动复制仅写�
   assert.match(s.nodes.fwLogRef.innerHTML, /复制到此栏/);
   await s.actions.copyLogRefField(31, 'safetyIssues');
   await s.actions.copyLogRefField(31, 'construction');
-  const d = s.actions.getDraft();
   assert.equal(s.nodes['fwF-safetyIssues'].value, '临边待整改'); assert.equal(s.nodes['fwF-construction'].value, 'A区施工');
   assert.equal(d.body.safetyIssues, '临边待整改');
   assert.equal(d.body.otherWork, undefined); assert.equal(d.body.materialInspection, undefined);
@@ -1030,9 +1181,11 @@ test('电脑端新建日志不再自动预填，引用面板手动复制仅写�
   assert.equal(d.body.photos, '[]'); assert.equal(d.body.attachments, '[]');
   assert.equal(JSON.parse([...s.values.values()][0]).body.safetyIssues, '临边待整改');
   assert.ok(!s.calls.some(c => c.opts));
-  // 收起面板后仍可自由编辑并保存
+  // 收起后顶部保留常驻入口条可再次打开；复制内容仍可自由编辑并保存
   await s.nodes.fwPrefill.onclick();
-  assert.equal(s.actions.getLogRef().open, false); assert.equal(s.nodes.fwLogRef.hidden, true);
+  assert.equal(s.actions.getLogRef().open, false);
+  assert.equal(s.nodes.fwLogRef.hidden, false);
+  assert.match(s.nodes.fwLogRef.innerHTML, /data-log-ref-open/);
   s.input('safetyIssues', '已核实并整改'); await s.actions.save(false);
   assert.equal(s.saved.safetyIssues, '已核实并整改'); assert.equal(s.saved.construction, 'A区施工');
 });
@@ -1049,6 +1202,10 @@ test('电脑端编辑历史日志不自动取数，面板默认按原日期筛�
   assert.equal(s.queries.filter(q => q.path === '/supervision-diaries').length, 0);
   const d = s.actions.getDraft();
   assert.equal(d.body.construction, '领导手写施工');
+  // 编辑既有草稿不自动展开，但顶部常驻入口条可见
+  assert.equal(s.actions.getLogRef().open, false);
+  assert.equal(s.nodes.fwLogRef.hidden, false);
+  assert.match(s.nodes.fwLogRef.innerHTML, /data-log-ref-open/);
   await s.actions.toggleLogRef(true); await tick();
   const query = s.queries.find(q => q.path === '/supervision-diaries');
   assert.equal(query.params.dateFrom, '2020-01-01'); assert.equal(query.params.dateTo, '2020-01-01');
@@ -1093,7 +1250,6 @@ test('电脑端多选日记一键复制合并去重，覆盖前确认，气象�
     { id: 52, projectId: 2, diaryDate: schema.today(), code: 'D52', authorId: 6, status: 'approved', weather: '阴', construction: 'A区施工', inspection: '下午复查', otherMatters: '停电事件' }
   ];
   await s.actions.create(); await tick();
-  await s.actions.toggleLogRef(true); await tick();
   await s.actions.copyLogRefAll();
   assert.match(s.nodes.fwError.textContent, /请先勾选/);
   s.actions.toggleLogRefSelect(51); s.actions.toggleLogRefSelect(52);
@@ -1120,7 +1276,6 @@ test('电脑端关闭、切换记录或切账号后丢弃迟到日记列表响�
     s.refDiaries = [{ id: 61, projectId: 2, diaryDate: schema.today(), code: 'D61', authorId: 5, status: 'approved', construction: '迟到日记' }];
     s.refGate = gate;
     await s.actions.create();
-    await s.actions.toggleLogRef(true);
     if (transition === 'close') s.actions.closeEditor();
     if (transition === 'switch') {
       s.refGate = null; s.record = { id: 8, projectId: 2, logDate: '2020-01-01', authorId: 1, status: 'draft' };
@@ -1130,9 +1285,13 @@ test('电脑端关闭、切换记录或切账号后丢弃迟到日记列表响�
     gate.resolve(); await tick();
     assert.equal(s.actions.getLogRef().list.length, 0, transition);
     assert.ok(!s.nodes.fwLogRef.innerHTML.includes('迟到日记'), transition);
-    if (transition !== 'account') {
+    if (transition === 'close') {
       assert.equal(s.actions.getLogRef().open, false, transition);
       assert.equal(s.nodes.fwLogRef.hidden, true, transition);
+    }
+    if (transition === 'switch') {
+      assert.equal(s.actions.getLogRef().open, false, transition);
+      assert.match(s.nodes.fwLogRef.innerHTML, /data-log-ref-open/, transition);
     }
   }
 });
@@ -1156,7 +1315,6 @@ test('电脑端恢复本机草稿不自动预填，引用列表失败独立提�
   s.refError = '模拟断网';
   await s.actions.create(); await tick();
   assert.equal(prefillCalls(s).length, 0);
-  await s.actions.toggleLogRef(true); await tick();
   assert.match(s.actions.getLogRef().error, /模拟断网/);
   assert.match(s.nodes.fwLogRef.innerHTML, /重试/);
   assert.equal(s.nodes.fwError.textContent, '');
@@ -1181,7 +1339,6 @@ test('电脑端引用面板取数不等待统计接口，统计迟到不能在�
   s.summaryGate = gate;
   s.refDiaries = [{ id: 91, projectId: 2, diaryDate: schema.today(), code: 'D91', authorId: 5, status: 'approved', inspection: '当日巡视' }];
   const opening = s.actions.create(); await tick();
-  await s.actions.toggleLogRef(true); await tick();
   assert.deepEqual(s.actions.getLogRef().list.map(r => r.id), [91]);
   await s.actions.copyLogRefField(91, 'inspection');
   assert.equal(s.nodes['fwF-inspection'].value, '当日巡视');
@@ -1198,7 +1355,6 @@ test('电脑端引用面板支持日期范围、关键字筛选与分页', async
     { id: 103, projectId: 2, diaryDate: '2020-01-03', code: 'D103', authorId: 5, authorName: '张三', status: 'approved', construction: '屋面防水保护层' }
   ];
   await s.actions.create(); await tick();
-  await s.actions.toggleLogRef(true); await tick();
   assert.equal(s.actions.getLogRef().list.length, 0);
   s.actions.searchLogRef({ dateFrom: '2020-01-01', dateTo: '2020-01-03', keyword: '' }); await tick();
   assert.deepEqual(s.actions.getLogRef().filtered.map(r => r.id), [101, 102, 103]);
@@ -1551,7 +1707,7 @@ const dailyBody = () => ({ projectId: 2, inspectionDate: '2026-10-29', location:
 function checklistData(problem = true) {
   const item = C.newItem(); item.content = '临边防护'; item.result = 'noncompliant';
   if (problem) item.problems.push(C.newProblem(item));
-  return { version: 1, items: [item] };
+  return { version: 2, items: [item] };
 }
 const editEvent = (id, field, value) => ({ currentTarget: { dataset: { id, field } }, detail: { value } });
 function setupDailyPage() {
@@ -1559,18 +1715,124 @@ function setupDailyPage() {
   const d = s.drafts.create(p.kind, dailyBody()); p.localId = d.localId; p.showDraft(d);
   return { s, p, d };
 }
-test('巡视模型空态、默认值、提交校验及结果切换保留问题', () => {
+test('巡检位置按稳定ID比较，旧客户端缺省保留，显式空数组清空', () => {
+  const data = checklistData(), item = data.items[0];
+  item.spaceIds = [102, 101, 101]; item.spaceSnapshots = [{ spaceId: 101, path: '项目 / 1号楼 / 001' }];
+  const remote = C.clone(data); remote.items[0].spaceIds = [101, 102];
+  assert.equal(C.sameBody('daily-inspections', { checklist: C.stringify(remote) }, { checklist: C.stringify(data) }), true);
+  const old = C.clone(data); delete old.items[0].spaceIds; delete old.items[0].spaceSnapshots;
+  assert.equal(C.sameBody('daily-inspections', { checklist: C.stringify(remote) }, { checklist: C.stringify(old) }), true);
+  const cleared = C.clearLocations(data);
+  assert.equal(C.hasLocations(cleared), false);
+  assert.equal(C.sameBody('daily-inspections', { checklist: C.stringify(remote) }, { checklist: cleared }), false);
+  assert.match(C.format(data), /项目 \/ 1号楼 \/ 001/); assert.match(C.format(cleared), /未关联位置/);
+  for (const ids of [[0], [-1], ['101'], [Number.MAX_SAFE_INTEGER + 1], Array(1001).fill(1)]) {
+    item.spaceIds = ids; assert.throws(() => C.stringify(data), /位置/);
+  }
+  // v1 问题级位置仍兼容读取：去重合并到检查项，问题不再持有位置
+  const legacy = { version: 1, items: [{ id: 'i1', content: 'x', result: 'compliant', problems: [
+    { id: 'p1', description: 'y', attachments: [], spaceIds: [102, 101], spaceSnapshots: [{ spaceId: 101, path: '旧路径001' }] },
+    { id: 'p2', description: 'z', attachments: [], spaceIds: [101], spaceSnapshots: [{ spaceId: 101, path: '重复路径' }] }] }] };
+  const up = C.parse(legacy).items[0];
+  assert.deepEqual(up.spaceIds, [101, 102]); assert.deepEqual(up.spaceSnapshots, [{ spaceId: 101, path: '旧路径001' }]);
+  assert.equal(up.problems[0].spaceIds, undefined); assert.equal(up.result, 'noncompliant');
+});
+test('巡检服务器快照回填不会恢复本机已移除位置，草稿重启仍保留', () => {
+  const data = checklistData(), item = data.items[0];
+  item.spaceIds = [101, 102]; item.spaceSnapshots = [{ spaceId: 101, path: '原路径001' }, { spaceId: 102, path: '原路径002' }];
+  const local = C.clone(data); local.items[0].spaceIds = [102];
+  const merged = C.mergeFoundBy(local, data), result = C.parse(merged).items[0];
+  assert.deepEqual(result.spaceIds, [102]); assert.deepEqual(result.spaceSnapshots, [{ spaceId: 102, path: '原路径002' }]);
+  const s = setup(), d = s.drafts.create('daily-inspections', { ...dailyBody(), checklist: merged });
+  s.reload(); assert.deepEqual(C.parse(s.drafts.get(d.localId).body.checklist), C.parse(merged));
+});
+test('电脑巡检切换项目可取消，确认后清空全部检查项位置但保留问题正文', async () => {
+  const s = await setupPc('daily-inspections', '', [{ id: 2, name: '原项目' }, { id: 3, name: '新项目' }]);
+  s.enableControls(); s.nodes.fwProject.value = '2'; await s.actions.create();
+  const data = checklistData(); data.items[0].spaceIds = [101]; data.items[0].problems[0].description = '临边缺防护';
+  s.actions.getDraft().body.checklist = C.stringify(data);
+  s.confirmResult = false; s.input('projectId', '3');
+  assert.equal(s.actions.getDraft().body.projectId, 2); assert.equal(s.nodes['fwF-projectId'].value, 2);
+  assert.equal(C.hasLocations(s.actions.getDraft().body.checklist), true);
+  s.confirmResult = true; s.input('projectId', '3');
+  assert.equal(s.actions.getDraft().body.projectId, 3); assert.equal(C.hasLocations(s.actions.getDraft().body.checklist), false);
+  assert.equal(C.parse(s.actions.getDraft().body.checklist).items[0].problems[0].description, '临边缺防护');
+  assert.equal(s.projectConfirms.length, 2);
+});
+test('小程序位置确认即写检查项草稿，取消不改原位置，问题只读继承', async () => {
+  const { s, p, d } = setupDailyPage(), data = checklistData(), item = data.items[0];
+  p.applyChecklist(data); const original = s.drafts.get(d.localId).body.checklist;
+  s.api.request = async () => ({ list: [{ id: 101, nodeType: 'room', path: '工程 / 1号楼 / 001' }], total: 1 });
+  p.openSpaces(editEvent(item.id)); await new Promise(setImmediate);
+  p.toggleSpace(editEvent(101));
+  assert.equal(s.drafts.get(d.localId).body.checklist, original, '未确认前不改草稿');
+  assert.equal(p.checklistGuard(), false, '位置会话未关闭拦截保存提交');
+  assert.match(p.data.error, /确认或取消/);
+  p.closeSpaces();
+  assert.equal(s.drafts.get(d.localId).body.checklist, original, '取消保留原位置');
+  p.openSpaces(editEvent(item.id)); await new Promise(setImmediate);
+  p.toggleSpace(editEvent(101)); p.confirmSpaces();
+  const saved = C.parse(s.drafts.get(d.localId).body.checklist).items[0];
+  assert.deepEqual(saved.spaceIds, [101]);
+  assert.deepEqual(saved.spaceSnapshots, [{ spaceId: 101, path: '工程 / 1号楼 / 001' }]);
+  assert.equal(p.spaceSession, null);
+  // 问题面板只读展示所属检查项位置，问题不再持有位置
+  p.openProblems(editEvent(item.id));
+  assert.match(p.data.problemPanel.locationText, /工程 \/ 1号楼 \/ 001/);
+  p.confirmProblems();
+  assert.equal(C.parse(s.drafts.get(d.localId).body.checklist).items[0].problems[0].spaceIds, undefined);
+  assert.equal(s.server, null);
+});
+test('小程序位置查询在关闭、换账号、换项目或打开问题面板后拒绝迟到回填', async () => {
+  for (const invalidate of [p => p.closeSpaces(), (_p, s) => { s.uid = '2'; }, p => { p.data.body.projectId = 3; }, p => { p.problemEdit = { itemId: 'x', problems: [] }; }]) {
+    const { s, p } = setupDailyPage(), data = checklistData(), item = data.items[0], gate = deferred();
+    p.applyChecklist(data); s.api.request = () => gate.promise;
+    p.openSpaces(editEvent(item.id)); invalidate(p, s);
+    gate.resolve({ list: [{ id: 999, path: '旧账号旧项目位置' }], total: 1 }); await new Promise(setImmediate);
+    assert.deepEqual(p.data.spaceRows, []);
+  }
+});
+test('小程序断网保留历史位置，不能选未读取位置，重新搜索丢弃旧响应', async () => {
+  const { s, p } = setupDailyPage(), data = checklistData(), item = data.items[0];
+  item.spaceIds = [101]; item.spaceSnapshots = [{ spaceId: 101, path: '历史停用位置' }]; p.applyChecklist(data);
+  s.api.request = async () => { throw new Error('网络不可用'); };
+  p.openSpaces(editEvent(item.id)); await new Promise(setImmediate);
+  assert.match(p.data.spaceError, /已有位置仍保留/); p.toggleSpace(editEvent(999)); p.confirmSpaces();
+  assert.deepEqual(C.parse(p.data.body.checklist).items[0].spaceIds, [101]);
+  const gate = deferred(); s.api.request = () => gate.promise; p.openSpaces(editEvent(item.id));
+  s.api.request = async () => ({ list: [{ id: 102, path: '新搜索结果' }], total: 1 });
+  p.spaceQueryInput({ detail: { value: '002' } }); p.searchSpaces(); await new Promise(setImmediate);
+  gate.resolve({ list: [{ id: 103, path: '旧列表' }], total: 1 }); await new Promise(setImmediate);
+  assert.equal(p.data.spaceRows[0].id, 102); assert.equal(p.data.spaceSelected[0].spaceId, 101);
+});
+test('位置被停用或撤权拒绝后保留草稿，可移除位置后重新同步', async () => {
+  for (const code of [400, 403, 404]) {
+    const s = setup(), data = checklistData(); data.items[0].spaceIds = [101];
+    const d = s.drafts.create('daily-inspections', { ...dailyBody(), checklist: C.stringify(data) }), request = s.api.request;
+    s.api.request = async () => { throw error(code, '位置不可用'); };
+    await assert.rejects(s.drafts.sync(d.localId));
+    assert.equal(s.drafts.get(d.localId).pending, null); assert.equal(C.hasLocations(s.drafts.get(d.localId).body.checklist), true);
+    s.drafts.edit(d.localId, { body: { ...dailyBody(), checklist: C.clearLocations(data) } });
+    s.api.request = request; await s.drafts.sync(d.localId);
+    assert.equal(C.hasLocations(s.server.checklist), false);
+  }
+});
+
+test('巡视模型空态、默认值、三态提交校验与有问题自动不符合', () => {
   assert.equal(C.summary(null), '未录入检查项'); assert.deepEqual(C.parse(''), C.empty());
-  const data = { version: 1, items: [C.newItem()] };
-  assert.deepEqual(Object.keys(data.items[0]).sort(), ['content', 'id', 'photos', 'problems', 'result']);
+  const data = { version: 2, items: [C.newItem()] };
+  assert.deepEqual(Object.keys(data.items[0]).sort(), ['content', 'id', 'photos', 'problems', 'result', 'spaceIds', 'spaceSnapshots']);
   assert.equal(data.items[0].result, 'unchecked');
   assert.equal(C.stats(data).problems, 0); assert.doesNotThrow(() => C.validate(data, false));
   assert.throws(() => C.validate(data, true), /检查内容/); data.items[0].content = '检查安全网';
-  assert.throws(() => C.validate(data, true), /检查结果/); data.items[0].result = 'compliant';
+  // 未检查允许提交；三态均合法
   assert.doesNotThrow(() => C.validate(data, true));
+  data.items[0].result = 'compliant'; assert.doesNotThrow(() => C.validate(data, true));
   data.items[0].problems.push(C.newProblem(data.items[0]));
-  assert.equal(C.stats(data).problems, 1); assert.equal(C.stats(data).compliant, 1);
-  assert.throws(() => C.parse('{broken'), /原始草稿/); assert.throws(() => C.parse('{"version":2,"items":[]}'), /版本/);
+  // 有问题即不符合：统计与读取视图都归一，不保留矛盾状态
+  assert.equal(C.stats(data).problems, 1); assert.equal(C.stats(data).noncompliant, 1); assert.equal(C.stats(data).compliant, 0);
+  assert.equal(C.parse(data).items[0].result, 'noncompliant');
+  assert.throws(() => C.parse('{broken'), /原始草稿/); assert.deepEqual(C.parse('{"version":2,"items":[]}'), C.empty());
   assert.throws(() => C.parse(' '.repeat(60000) + '{"version":1,"items":[]}'), /60000/);
   data.items.push(C.clone(data.items[0])); assert.throws(() => C.stringify(data), /重复/);
 });
@@ -1652,7 +1914,11 @@ test('小程序问题点开即给出说明输入，副本恢复，确认与取�
   restored.addProblem(); assert.equal(restored.problemEdit.problems.length, 2); restored.confirmProblems();
   assert.equal(restored.problemEdit, null); assert.equal(C.stats(restored.data.body.checklist).problems, 2);
   assert.equal(s.drafts.get(d.localId).problemEdit, null);
-  restored.checkInput(editEvent(id, 'result', 'compliant')); assert.equal(C.stats(restored.data.body.checklist).problems, 2);
+  restored.checkInput(editEvent(id, 'result', 'compliant'));
+  // 已确认问题的检查项禁改另外两态，问题保留
+  assert.equal(C.stats(restored.data.body.checklist).problems, 2);
+  assert.equal(C.parse(restored.data.body.checklist).items[0].result, 'noncompliant');
+  assert.match(restored.data.error, /只能是不符合/);
   assert.equal(restored.data.body.issues, '历史补充原文');
 });
 test('小程序检查内容与勾选状态，批量删除显示准确问题数量', async () => {
@@ -1829,7 +2095,9 @@ test('电脑检查项空表新增、问题独立确认取消、结果不删问�
   assert.throws(s.view.guard, /确认或取消/); assert.equal(s.view.hasUnsaved(), true);
   await s.click('cancel-problems'); assert.equal(C.stats(s.raw).problems, 0);
   await s.click('problems', id); await s.click('add-problem'); await s.click('confirm-problems'); assert.equal(C.stats(s.raw).problems, 2);
-  await s.input(id, 'result', 'compliant'); assert.equal(C.stats(s.raw).problems, 2);
+  await s.input(id, 'result', 'compliant');
+  // 有问题时改判被拦截，问题不丢失
+  assert.equal(C.stats(s.raw).problems, 2); assert.match(s.errors.at(-1), /只能是不符合/);
   s.confirm = false; await s.click('delete', id); assert.equal(C.stats(s.raw).total, 1); assert.match(s.confirms.at(-1), /2 个问题/);
   s.confirm = true; await s.click('delete', id); assert.equal(C.stats(s.raw).total, 0);
 });
@@ -2055,9 +2323,11 @@ test('巡检同步模型分栏追加、保留原文、照片去重且重复操�
   assert.ok(merged.body.inspection.startsWith('手写监理工作\n\n【日常巡检】D-20261109-31'));
   assert.match(merged.body.inspection, /巡检时间：2026-11-09 08:30/);
   assert.match(merged.body.inspection, /施工人数：12 人；管理人数：3 人/);
-  assert.match(merged.body.inspection, /检查结果：不符合/);
+  assert.match(merged.body.inspection, /检查结果：不符合；问题数量：1/);
+  assert.match(merged.body.inspection, /关联位置：未关联位置/);
   assert.ok(merged.body.newIssues.startsWith('原有问题\n\n【日常巡检】'));
   assert.match(merged.body.newIssues, /问题说明：防护松动，已要求立即加固/);
+  assert.match(merged.body.newIssues, /问题数量：1/);
   assert.equal(merged.body.otherWork, '其他栏目不动');
   assert.equal(merged.photos[0].description, '手写说明');
   assert.equal(merged.photos[1].sourceId, 31);

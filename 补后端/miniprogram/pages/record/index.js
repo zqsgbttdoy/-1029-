@@ -44,14 +44,19 @@ Page(Object.assign({}, inspectionEditor, {
       }
       this.setData({ kind: this.kind, title: schemas[this.kind].title, guide: schemas[this.kind].guide || '', hints: schemas[this.kind].hints || {}, attachmentHint: schemas[this.kind].attachmentHint || '', prefillHint: schemas[this.kind].prefillHint || '' });
       wx.setNavigationBarTitle({ title: schemas[this.kind].title });
+      if (this.kind === 'daily-inspections' && options.problemId && !this.problemEdit) {
+        const item = C.parse(this.data.body.checklist).items.find(i => (!options.itemId || i.id === options.itemId) && i.problems.some(p => p.id === options.problemId));
+        if (item) { this.problemEdit = { itemId: item.id, content: item.content, problems: C.clone(item.problems), dirty: false, focusId: options.problemId }; this.renderProblemPanel(); }
+        else this.fail(new Error('来源问题已删除或已变化'));
+      }
       this.loadContext();
       void this.prefillLog(true);
       void this.loadDailyInspections();
     } catch (e) { this.fail(e); }
   },
   onShow() { this.visible = true; },
-  onHide() { this.visible = false; this.cancelPrefill(); this.dailySequence = (this.dailySequence || 0) + 1; voice.stop(true); },
-  onUnload() { this.visible = false; this.unloaded = true; this.cancelPrefill(); this.dailySequence = (this.dailySequence || 0) + 1; voice.stop(true); },
+  onHide() { this.closeSpaces(); this.visible = false; this.cancelPrefill(); this.dailySequence = (this.dailySequence || 0) + 1; voice.stop(true); },
+  onUnload() { this.spaceSession = null; this.visible = false; this.unloaded = true; this.cancelPrefill(); this.dailySequence = (this.dailySequence || 0) + 1; voice.stop(true); },
   fail(e) { this.setData({ error: e.message || '操作失败，请重试' }); },
   fields(body) {
     const values = unpack(this.kind, body), schema = schemas[this.kind];

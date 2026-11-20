@@ -55,11 +55,8 @@
         .status-approved { background: #D1FAE5; color: #059669; }
         .status-rejected { background: #FEE2E2; color: #DC2626; }
 
-        .role-toggle { display: inline-flex; align-items: center; gap: 8px; margin-left: 16px; }
-        .role-toggle .role-label { font-size: 12px; color: #6B7280; }
-        .role-toggle .role-btn { padding: 4px 14px; border: 1px solid #E5E7EB; border-radius: 6px; font-size: 12px; cursor: pointer; background: #fff; color: #374151; transition: all 0.2s; }
-        .role-toggle .role-btn.active { background: #2563EB; color: #fff; border-color: #2563EB; }
-        .role-toggle .role-btn:hover:not(.active) { background: #F3F4F6; }
+        .mine-filter { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 1px solid #E5E7EB; border-radius: 6px; background: #fff; font-size: 13px; color: #374151; cursor: pointer; user-select: none; }
+        .mine-filter input { accent-color: #2563EB; cursor: pointer; }
         .abnormal-row td { background: #FFFBEB !important; }
         .abnormal-row:hover td { background: #FEF3C7 !important; }
         .filter-tip { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; background: #FEF3C7; border: 1px solid #FCD34D; border-radius: 6px; margin-bottom: 12px; font-size: 13px; color: #92400E; }
@@ -380,7 +377,7 @@
     <div class="sidebar">
         <div class="sidebar-logo"><h2>监理现场管理系统</h2></div>
         <div class="menu-group"><a class="menu-item" href="index.html"><span class="icon">📊</span> 仪表盘</a></div>
-        <div class="menu-group"><div class="menu-group-title">项目管理</div><a class="menu-item" href="project-ledger.html"><span class="icon">📁</span> 项目台账</a></div>
+        <div class="menu-group"><div class="menu-group-title">项目管理</div><a class="menu-item" href="project-ledger.html"><span class="icon">📁</span> 项目台账</a><a class="menu-item" href="building-management.html"><span class="icon">▥</span> 建筑详情管理</a></div>
         <div class="menu-group">
             <div class="menu-group-title">监理现场工作</div>
             <a class="menu-item" href="daily-inspection.html"><span class="icon">🔍</span> 日常巡检</a>
@@ -408,14 +405,10 @@
         <div class="content">
             <div class="toolbar">
                 <div class="toolbar-left">
-                    <div class="role-toggle">
-                        <span class="role-label">当前视角：</span>
-                        <button class="role-btn active" onclick="switchRole('initiator')">发起人</button>
-                        <button class="role-btn" onclick="switchRole('reviewer')">审核人</button>
-                    </div>
                     <div class="search-box"><span class="search-icon">🔍</span><input type="text" placeholder="搜索安全日志..." id="searchInput"><button class="btn btn-primary btn-sm" onclick="searchData()" style="margin-left:8px;height:32px;">搜索</button></div>
                     <select class="filter-select" id="projectFilter" aria-label="筛选或选择本次填报项目" onchange="clearSafetyProjectHint()"><option value="">全部项目</option></select>
                     <select class="filter-select" id="statusFilter" aria-label="按记录状态筛选" title="选择草稿后，点击列表中的继续编辑" onchange="window.__urlStatus = null; filterData()"><option value="">全部状态</option><option value="draft">草稿</option><option value="pending">已提交（待审核）</option><option value="approved">审核通过</option><option value="rejected">驳回</option></select>
+                    <label class="mine-filter" title="只看本人填写的记录"><input type="checkbox" id="mineFilter" onchange="applyMineFilter()">仅本人</label>
                     <button class="btn btn-primary btn-sm" onclick="filterData()" style="height:36px;">确认</button>
                     <button class="btn btn-outline btn-sm" onclick="resetFilters()" style="height:36px;">重置</button>
                 </div>
@@ -624,6 +617,8 @@
                 </div>
             </div>
             <div class="modal-footer">
+                <button class="btn btn-success" id="safetyViewApprove" style="display:none;" onclick="approveViewRecord()">审核通过</button>
+                <button class="btn btn-danger" id="safetyViewReject" style="display:none;" onclick="rejectViewRecord()">退回修改</button>
                 <button class="btn btn-outline" onclick="closeModal('viewModal')">关闭</button>
                 <button class="btn btn-primary" onclick="exportWordCurrent()">📄 导出Word</button>
             </div>
@@ -631,7 +626,6 @@
     </div>
 
     <script>
-        var currentRole = 'initiator';
         var editingId = null;
         var editingRecord = null;
         var safetySaving = false;
@@ -669,28 +663,72 @@
             return d;
         }
 
-        var roleActionMap = {
-            initiator: {
-                draft: ['view', 'export', 'edit', 'delete'],
-                pending: ['view', 'export'],
-                approved: ['view', 'export', 'edit'],
-                rejected: ['view', 'export', 'edit']
-            },
-            reviewer: {
-                draft: ['view', 'export', 'edit', 'delete'],
-                pending: ['view', 'export', 'approve', 'reject'],
-                approved: ['view', 'export', 'edit'],
-                rejected: ['view', 'export', 'edit']
+        // 与监理日记/日志（field-records.js）同一范式：不再切换角色视角，
+        // 行内与详情按钮由「本人 + 状态 + 项目审核授权」动态决定；
+        // 审核授权复用 /field/summary 的 canReview（项目级授权，服务端实时判定），取数失败按无权限收敛。
+        var safetyReviewMap = {}, safetyReviewUid = null;
+        function safetyOwn(d) { return !!(d && d.authorId != null && String(d.authorId) === String(App.getUser().userId)); }
+        function safetyCanReview(projectId) { return safetyReviewMap[String(projectId || '')] === true; }
+        async function ensureSafetyReview(projectId) {
+            var pid = String(projectId || ''); if (!pid || !window.App) return false;
+            var uid = String(App.getUser().userId);
+            if (safetyReviewUid !== uid) { safetyReviewMap = {}; safetyReviewUid = uid; }
+            try {
+                var summary = await App.apiFetch('/field/summary?projectId=' + encodeURIComponent(pid) + '&date=' + safetyToday());
+                if (String(App.getUser().userId) !== uid) return false;
+                safetyReviewMap[pid] = !!(summary && summary.canReview);
+            } catch (e) { safetyReviewMap[pid] = false; }
+            return safetyReviewMap[pid];
+        }
+        async function refreshSafetyReview(seq) {
+            var ids = [];
+            tableData.forEach(function (d) { var pid = String(d.projectId || ''); if (pid && ids.indexOf(pid) < 0) ids.push(pid); });
+            for (var i = 0; i < ids.length; i++) await ensureSafetyReview(ids[i]);
+            if (seq !== loadSeq) return;
+            renderTable();
+            updateSafetyViewReview();
+        }
+        function safetyRowActions(d) {
+            var acts = ['view', 'export'];
+            if (safetyOwn(d)) {
+                if (d.status === 'draft') acts.push('edit', 'delete');
+                else if (d.status === 'rejected' || d.status === 'approved') acts.push('edit');
             }
-        };
+            if (d.status === 'pending' && safetyCanReview(d.projectId)) acts.push('approve', 'reject');
+            return acts;
+        }
+        function safetyActionsHtml(d, index) {
+            var actions = safetyRowActions(d), html = '';
+            for (var j = 0; j < actions.length; j++) {
+                var act = actions[j];
+                var label = actionLabelMap[act];
+                if (act === 'edit') label = d.status === 'draft' ? '继续编辑' : d.status === 'rejected' ? '修订后重提' : '建立修订稿';
+                var onclick = '';
+                if (act === 'view') onclick = 'viewDetail(' + (index + 1) + ')';
+                else if (act === 'export') onclick = 'exportWordRow(' + (index + 1) + ')';
+                else if (act === 'edit') onclick = 'openEditModal(' + (index + 1) + ')';
+                else if (act === 'delete') onclick = 'confirmDelete(' + (index + 1) + ')';
+                else if (act === 'approve') onclick = 'approveLog(' + (index + 1) + ')';
+                else if (act === 'reject') onclick = 'rejectLog(' + (index + 1) + ')';
+                html += '<button class="btn ' + actionClassMap[act] + ' btn-sm" onclick="' + onclick + '">' + label + '</button>';
+            }
+            return html;
+        }
+        // 详情弹窗底部的审核按钮：仅待审核且当前账号有该项目审核权时显示，与编辑器内权限驱动操作一致
+        function updateSafetyViewReview() {
+            var d = safetyViewRecord;
+            var allowed = !!(d && d.status === 'pending' && safetyCanReview(d.projectId));
+            document.getElementById('safetyViewApprove').style.display = allowed ? '' : 'none';
+            document.getElementById('safetyViewReject').style.display = allowed ? '' : 'none';
+        }
 
         var actionLabelMap = {
             view: '查看',
             export: '导出',
             edit: '编辑',
             delete: '删除',
-            approve: '通过',
-            reject: '驳回'
+            approve: '审核通过',
+            reject: '退回修改'
         };
 
         var actionClassMap = {
@@ -702,64 +740,36 @@
             reject: 'btn-danger'
         };
 
-        function switchRole(role) {
-            currentRole = role;
-            var btns = document.querySelectorAll('.role-btn');
-            for (var i = 0; i < btns.length; i++) {
-                btns[i].classList.toggle('active', btns[i].textContent === (role === 'initiator' ? '发起人' : '审核人'));
-            }
-            renderAllActions();
-        }
-
-        function renderAllActions() {
-            var rows = document.querySelectorAll('tbody tr[data-status]');
-            for (var i = 0; i < rows.length; i++) {
-                var row = rows[i];
-                var status = row.getAttribute('data-status');
-                var cell = row.querySelector('.action-cell');
-                if (!cell) continue;
-                var actions = roleActionMap[currentRole][status] || ['view'];
-                var html = '<div class="actions">';
-                for (var j = 0; j < actions.length; j++) {
-                    var act = actions[j];
-                    var record = filteredData[i] || tableData[i];
-                    if (act === 'edit' && status !== 'draft' && (!record || String(record.authorId) !== String(App.getUser().userId))) continue;
-                    var label = actionLabelMap[act];
-                    if (act === 'edit' && status === 'draft') label = '继续编辑';
-                    if (act === 'edit' && status === 'rejected') label = '修订后重提';
-                    if (act === 'edit' && status === 'approved') label = '建立修订稿';
-                    var cls = actionClassMap[act];
-                    var onclick = '';
-                    if (act === 'view') onclick = 'viewDetail(' + (i + 1) + ')';
-                    else if (act === 'export') onclick = 'exportWordRow(' + (i + 1) + ')';
-                    else if (act === 'edit') onclick = 'openEditModal(' + (i + 1) + ')';
-                    else if (act === 'delete') onclick = 'confirmDelete(' + (i + 1) + ')';
-                    else if (act === 'approve') onclick = 'approveLog(' + (i + 1) + ')';
-                    else if (act === 'reject') onclick = 'rejectLog(' + (i + 1) + ')';
-                    html += '<button class="btn ' + cls + ' btn-sm" onclick="' + onclick + '">' + label + '</button>';
-                }
-                html += '</div>';
-                cell.innerHTML = html;
-            }
-        }
-
         function approveLog(id) {
             var d = filteredData[id - 1] || tableData[id - 1];
-            if (!d) return;
-            App.confirm('确认审核通过该监理安全日志？', { danger: false, okText: '审核通过' }).then(function (ok) {
-                if (!ok) return;
-                App.apiFetch('/safety-logs/' + d.id + '/approve', { method: 'POST', body: { status: 'approved' } })
-                    .then(function () { App.toast('已审核通过', 'success'); loadData(); }).catch(function () { });
-            });
+            if (d) return approveSafetyRecord(d);
         }
 
         function rejectLog(id) {
             var d = filteredData[id - 1] || tableData[id - 1];
-            if (!d) return;
-            App.prompt({ title: '驳回原因', placeholder: '请输入驳回原因：', okText: '确认驳回', danger: true }).then(function (reason) {
+            if (d) return rejectSafetyRecord(d);
+        }
+
+        function approveViewRecord() { if (safetyViewRecord) return approveSafetyRecord(safetyViewRecord); }
+        function rejectViewRecord() { if (safetyViewRecord) return rejectSafetyRecord(safetyViewRecord); }
+
+        function approveSafetyRecord(d) {
+            if (d.status !== 'pending') { App.toast('只有已提交状态的安全日志才能审批', 'error'); return; }
+            if (!safetyCanReview(d.projectId)) { App.toast('没有该项目的审核权限', 'error'); return; }
+            return App.confirm('确认审核通过该监理安全日志？', { danger: false, okText: '审核通过' }).then(function (ok) {
+                if (!ok) return;
+                return App.apiFetch('/safety-logs/' + d.id + '/approve', { method: 'POST', body: { status: 'approved' } })
+                    .then(function () { App.toast('已审核通过', 'success'); closeModal('viewModal'); loadData(); }).catch(function () { });
+            });
+        }
+
+        function rejectSafetyRecord(d) {
+            if (d.status !== 'pending') { App.toast('只有已提交状态的安全日志才能审批', 'error'); return; }
+            if (!safetyCanReview(d.projectId)) { App.toast('没有该项目的审核权限', 'error'); return; }
+            return App.prompt({ title: '填写退回原因', placeholder: '请输入退回原因：', okText: '确认退回', danger: true }).then(function (reason) {
                 if (reason === null) return;
-                App.apiFetch('/safety-logs/' + d.id + '/approve', { method: 'POST', body: { status: 'rejected', rejectReason: reason } })
-                    .then(function () { App.toast('已驳回', 'success'); loadData(); }).catch(function () { });
+                return App.apiFetch('/safety-logs/' + d.id + '/approve', { method: 'POST', body: { status: 'rejected', rejectReason: reason } })
+                    .then(function () { App.toast('已退回修改', 'success'); closeModal('viewModal'); loadData(); }).catch(function () { });
             });
         }
 
@@ -1021,6 +1031,7 @@
             if (safetySaving) return;
             var d = filteredData[id - 1] || tableData[id - 1];
             if (!d || ['draft', 'rejected', 'approved'].indexOf(d.status) < 0) return;
+            if (!safetyOwn(d)) { App.toast('仅填写本人可以编辑草稿或建立修订版本', 'error'); return; }
             var uid = String(App.getUser().userId);
             setSafetySaving(true);
             try {
@@ -1183,6 +1194,8 @@
             var d = filteredData[id - 1] || tableData[id - 1];
             if (!d && !recordId) return;
             var sequence = ++safetyViewSequence, uid = String(App.getUser().userId);
+            safetyViewRecord = null;
+            updateSafetyViewReview();
             try { d = await loadSafetyVersions(recordId || d.id); }
             catch (e) { App.toast('读取版本历史失败：' + e.message, 'error'); return; }
             if (sequence !== safetyViewSequence || String(App.getUser().userId) !== uid) return;
@@ -1278,6 +1291,9 @@
                     if (timeline) timeline.innerHTML = '';
                 }
             }
+            await ensureSafetyReview(d.projectId);
+            if (sequence !== safetyViewSequence || String(App.getUser().userId) !== uid) return;
+            updateSafetyViewReview();
         }
         var pendingDeleteId = null;
         function confirmDelete(id) { pendingDeleteId = id; document.getElementById('deleteModal').classList.add('show'); }
@@ -1285,6 +1301,7 @@
             var d = pendingDeleteId ? (filteredData[pendingDeleteId - 1] || tableData[pendingDeleteId - 1]) : null;
             closeModal('deleteModal');
             if (!d || !d.id) { pendingDeleteId = null; return; }
+            if (!safetyOwn(d) || d.status !== 'draft') { pendingDeleteId = null; App.toast('仅本人草稿可以删除', 'error'); return; }
             App.apiFetch('/safety-logs/' + d.id, { method: 'DELETE' })
                 .then(function () { App.toast('已删除', 'success'); pendingDeleteId = null; loadData(); }).catch(function () { });
         }
@@ -1488,12 +1505,13 @@
             var si = document.getElementById('searchInput'); if (si && si.value.trim()) params.code = si.value.trim();
             var seq = ++loadSeq;
             App.tableLoading(document.querySelector('tbody'), 8);
-            return App.apiGetPage('/records/safety-logs', params).then(function (page) {
+            return App.apiGetPage('/records/safety-logs', params).then(async function (page) {
                 if (seq !== loadSeq) return;
                 tableData = (page.list || []).map(mapLog);
-                filteredData = tableData.slice();
-                if (window.__urlStatus === 'abnormal') { filteredData = tableData.filter(function (d) { return d.abnormal; }); }
+                applyClientFilters();
                 renderTable();
+                // 列表先呈现，审核授权取数完成后再按权限补上审核按钮
+                await refreshSafetyReview(seq);
             }).catch(function () {
                 if (seq !== loadSeq) return;
                 tableData = []; filteredData = []; renderTable();
@@ -1516,15 +1534,25 @@
                         '<td>' + esc(d.reviewer) + '</td>' +
                         '<td><span class="status-tag status-' + esc(d.status) + '">' + esc(d.statusText) + '</span></td>' +
                         '<td>' + (d.version > 0 ? '<span class="version-tag">V' + d.version + '.0</span>' : '<span style="font-size:11px;color:#9CA3AF;">—</span>') + '</td>' +
-                        '<td class="action-cell"></td>' +
+                        '<td class="action-cell"><div class="actions">' + safetyActionsHtml(d, i) + '</div></td>' +
                         '</tr>';
                 }
                 tbody.innerHTML = html || '<tr data-app-placeholder="1"><td colspan="8" style="text-align:center;color:#9CA3AF;padding:40px;">暂无数据</td></tr>';
                 var info = document.querySelector('.pagination-info');
                 if (info) info.textContent = '共 ' + filteredData.length + ' 条记录，第 1/1 页';
-                renderAllActions();
             } catch(e) { console.error('渲染表格出错：', e); }
         }
+
+        // 统一的客户端筛选：异常入口与“仅本人”都在服务端项目+状态+编号筛选结果上叠加，不按角色预设列表范围
+        function applyClientFilters() {
+            var mine = document.getElementById('mineFilter');
+            filteredData = tableData.filter(function (d) {
+                if (window.__urlStatus === 'abnormal' && !d.abnormal) return false;
+                if (mine && mine.checked && !safetyOwn(d)) return false;
+                return true;
+            });
+        }
+        function applyMineFilter() { applyClientFilters(); renderTable(); }
 
         function searchData() { loadData(); }
 
@@ -1582,6 +1610,8 @@
         function exportWordBatch() {
             if (!App || !App.downloadFile) { alert('当前浏览器不支持文件导出，请升级浏览器'); return; }
             if (filteredData.length === 0) { App.toast('当前列表没有可导出的记录', 'info'); return; }
+            var mine = document.getElementById('mineFilter');
+            if (mine && mine.checked) { App.toast('批量汇编按项目/状态/编号筛选生成，暂不支持“仅本人”；请取消勾选后重试，或使用每行的“导出”逐份下载。', 'info'); return; }
             var params = {};
             var pf = document.getElementById('projectFilter'); if (pf && pf.value) params.projectId = pf.value;
             var sf = document.getElementById('statusFilter'); if (sf && sf.value) params.status = sf.value === 'pending' ? 'submitted' : sf.value;
@@ -1599,6 +1629,7 @@
             document.getElementById('searchInput').value = '';
             document.getElementById('projectFilter').value = '';
             document.getElementById('statusFilter').value = '';
+            document.getElementById('mineFilter').checked = false;
             window.__urlStatus = null;
             loadData();
         }

@@ -624,8 +624,7 @@
     const topHtml = topKeys().map(field => fieldCell(field, body, read, projectLocked)).join('');
     // 填写指引面板已下线：仅保留输入框占位文案，日记工作区与关联资料容器照常渲染
     const extraHtml = (isDiary && !read ? '<div id="fwDiaryDay" class="fd-wide"></div>' : '')
-      + (isDiary ? '<div id="fwDiaryRelated" class="fd-wide" hidden></div>' : '')
-      + (isLog && !read ? '<div id="fwLogRef" class="fd-wide" hidden></div>' : '');
+      + (isDiary ? '<div id="fwDiaryRelated" class="fd-wide" hidden></div>' : '');
     let bodyHtml;
     if (isDiary) {
       bodyHtml = '<div class="fd-section-heading fd-wide">基础信息</div>' + topHtml + extraHtml
@@ -633,7 +632,9 @@
         + longKeys().map(field => fieldCell(field, body, read, projectLocked, { wide: true })).join('');
     } else if (isLog) {
       const compatibility = compatibilityKeys(), hasLegacy = compatibility.some(field => String(body[field] || '').trim());
-      bodyHtml = '<div class="fd-section-heading fd-wide">基础信息</div>' + topHtml + extraHtml
+      // 引用面板置顶：新建时自动展开今日已审核日记列表，收起时保留常驻入口条，避免入口沉在底部按钮组难以发现
+      bodyHtml = (read ? '' : '<div id="fwLogRef" class="fd-wide"></div>')
+        + '<div class="fd-section-heading fd-wide">基础信息</div>' + topHtml + extraHtml
         + '<div class="fd-section-heading fd-wide">当日安全监理记录</div>'
         + longKeys().filter(field => !compatibility.includes(field)).map(field => fieldCell(field, body, read, projectLocked, { wide: true })).join('')
         + '<details class="fd-compat"' + (hasLegacy ? ' open' : '') + '><summary>原有栏目与日记整编内容（保留原文）</summary><div class="fd-compat-grid">'
@@ -672,7 +673,7 @@
     if (isDaily) {
       const current = draft;
       checklistView = window.InspectionChecklistView($('fwChecklist'), {
-        raw: () => current.body.checklist, readOnly: read, busy: () => busy || draft !== current,
+        raw: () => current.body.checklist, projectId: () => current.body.projectId, readOnly: read, busy: () => busy || draft !== current || String(App.getUser().userId) !== uid,
         change: raw => { assertAccount(); if (draft !== current) throw new Error('记录已切换'); current.body.checklist = raw; localSave(); },
         upload: async file => { assertAccount(); const result = await App.uploadFile(file); assertAccount(); return result; },
         openFile, error: reportError
@@ -680,7 +681,18 @@
     }
     const select = root.querySelector('[data-field="projectId"]');
     if (select) select.value = body.projectId || '';
+    function confirmProjectChange() {
+      const previous = draft.body.projectId;
+      if (String(previous || '') === select.value) return true;
+      try {
+        assertAccount(); if (checklistView) checklistView.guard();
+        if (C.hasLocations(draft.body.checklist) && !window.confirm('切换项目将清空所有检查项的关联位置，是否继续？')) { select.value = previous || ''; return false; }
+        draft.body.checklist = C.clearLocations(draft.body.checklist); return true;
+      } catch (e) { select.value = previous || ''; reportError(e); return false; }
+    }
+    if (isDaily && select) select.addEventListener('change', event => { if (!confirmProjectChange()) event.stopImmediatePropagation(); }, true);
     root.querySelectorAll('[data-field]').forEach(el => el.addEventListener('input', () => {
+      if (isDaily && el.dataset.field === 'projectId' && !confirmProjectChange()) return;
       fieldEdits[el.dataset.field] = (fieldEdits[el.dataset.field] || 0) + 1;
       if (el.dataset.field === schema.date || el.dataset.field === 'projectId') draft.body.diarySources = '[]';
       try { localSave(); } catch (e) { notice('本机保存失败，请勿关闭页面：' + e.message); }
@@ -697,8 +709,10 @@
         void ensureDirTree();
       }
       try { localSave(); } catch (e) { notice('本机保存失败，请勿关闭页面：' + e.message); }
+      if (isDaily && el.dataset.field === 'projectId') form(draft.body, draft.record);
       if (!draft.body.projectId || !draft.body[schema.date]) return;
-      run(async () => { summaryCache = await api('/field/summary?' + App.buildQuery({ projectId: draft.body.projectId, date: draft.body[schema.date] })); })();
+      const current = draft, pid = draft.body.projectId, date = draft.body[schema.date];
+      run(async () => { const result = await api('/field/summary?' + App.buildQuery({ projectId: pid, date })); if (draft === current && current.body.projectId === pid && current.body[schema.date] === date) summaryCache = result; })();
       if (isDiary) void loadDiaryWorkbench(draft);
     }));
     if ((isDaily || isSideline) && !read && window.FdDateTimePicker) window.FdDateTimePicker.enhance($('fwForm'));
@@ -808,8 +822,13 @@
   }
   function renderLogRef() {
     const box = $('fwLogRef'); if (!box || !draft || !isLog) return;
-    box.hidden = !logRefOpen;
-    if (!logRefOpen) { box.innerHTML = ''; return; }
+    if (!editable(draft.record)) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    if (!logRefOpen) {
+      box.innerHTML = '<div class="log-ref-entry"><span>可引用本项目已审核的监理日记（默认当天），选择后复制到对应栏目。</span><button type="button" data-log-ref-open>引用监理日记</button></div>';
+      box.querySelectorAll('[data-log-ref-open]').forEach(button => { button.onclick = () => { toggleLogRef(true); box.scrollIntoView({ block: 'nearest' }); }; });
+      return;
+    }
     const filters = logRefFilters || { dateFrom: '', dateTo: '', keyword: '' };
     const pages = Math.max(1, Math.ceil(logRefFiltered.length / 10));
     const rows = logRefFiltered.slice((logRefPage - 1) * 10, logRefPage * 10);
@@ -903,7 +922,7 @@
       : (notes.length ? notes.join('；') + '。' : '没有可复制的内容，表单未改变。'));
   }
 
-  async function show(local) {
+  async function show(local, autoOpenRef = false) {
     resetLogRef(); fieldEdits = {}; diaryDaySeq++; diaryRelatedSeq++;
     diaryDayData = null; diaryDayLoading = false; diaryDayError = ''; diaryBadgeOpen = false; diarySyncIndex = -1;
     diaryRelated = { list: [], count: parse(local.record.relatedAttachmentIds).length, loaded: !local.record.id, error: '' };
@@ -914,7 +933,6 @@
     dirTreeInvalidate();
     reviewAllowed = false;
     openEditor(); form(draft.body, draft.record); renderMedia(); renderDefaultDirTree();
-    if (isLog && editable(draft.record)) $('fwPrefillState').textContent = '可点击下方“引用监理日记”，从本项目已审核日记中挑选内容复制到对应栏目。';
     if (isDiary) {
       renderDiaryDay(); renderDiaryRelated();
       if (editable(draft.record)) void loadDiaryWorkbench(draft);
@@ -922,6 +940,8 @@
     }
     await ensureDirTree();
     const body = $('fwEditor').querySelector('.fd-body'); if (body) body.scrollTop = 0;
+    // 新建日志默认展开引用面板：仅展示当日已审核日记列表供挑选，不自动复制任何内容；编辑/恢复草稿仍由顶部入口条手动打开
+    if (autoOpenRef) toggleLogRef(true);
     // 未选择项目（巡检/旁站新建）时不请求统计，避免无意义的参数错误提示
     if (draft.body.projectId) try {
       const summary = await api('/field/summary?' + App.buildQuery({ projectId: draft.body.projectId, date: draft.body[schema.date] }));
@@ -967,7 +987,7 @@
     if (isLog) body.participants = '[]';
     // 巡检新建时自动带入当前系统时间（精确到分钟），用户可在时间面板内按实际巡视时间调整
     if (isDaily) body.startTime = window.FieldSchema.nowMinute();
-    dirty = false; await show({ record: { status: 'draft' }, body, requestId: key() }); localSave();
+    dirty = false; await show({ record: { status: 'draft' }, body, requestId: key() }, true); localSave();
   }
   function openFile(url) {
     run(async () => {
@@ -1397,7 +1417,7 @@
     if (checklistView) checklistView.guard();
     localSave();
     const body = Object.assign({}, draft.body); delete body.code; delete body.sourceRecordId;
-    if (isDaily && body.checklist) body.checklist = C.stringify(C.writable(body.checklist));
+    if (isDaily && body.checklist) body.checklist = C.stringify(C.copyForDraft(body.checklist));
     await show({ record: { status: 'draft' }, body, requestId: key() }, true); localSave();
   });
   function snapshotHtml(record) {
@@ -1501,6 +1521,7 @@
     if (id) {
       if (!/^\d+$/.test(id)) throw new Error(schema.title + '编号参数无效');
       await open(id, params.get('readonly') === 'true');
+      if (isDaily && checklistView && params.get('problemId')) checklistView.locate(params.get('itemId'), params.get('problemId'));
     }
   })();
 })();

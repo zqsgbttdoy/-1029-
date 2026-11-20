@@ -43,14 +43,17 @@
   <block wx:for="{{fields}}" wx:key="key">
   <view class="card inspection-checklist" wx:if="{{kind === 'daily-inspections' && item.key === 'issues'}}">
     <view class="label">检查项</view><view class="muted">{{checkSummary}}</view>
-    <view class="muted">检查项手动添加；提交前请为每项选择检查结果。点击“问题”即可直接填写问题说明，无需再次添加。</view>
+    <view class="muted">检查项手动添加。未检查也可保存提交；确认问题后该项自动记为不符合。关联位置在检查项上选择，该项全部问题继承同一位置。</view>
     <view class="error">{{checkError}}</view><view class="pre" wx:if="{{checkError}}">{{body.checklist}}</view>
     <block wx:if="{{editable && !checkError}}"><button disabled="{{busy}}" bindtap="addCheckItem">添加检查项</button><button disabled="{{busy}}" bindtap="deleteCheckItems">删除勾选项</button></block>
     <checkbox-group bindchange="selectCheckItems">
       <view class="inspection-item" wx:for="{{checkItems}}" wx:for-item="check" wx:for-index="checkIndex" wx:key="id">
         <label class="inspection-choice"><checkbox wx:if="{{editable}}" value="{{check.id}}" checked="{{check.selected}}" disabled="{{busy}}" />检查项 {{checkIndex + 1}}</label>
         <view class="label">检查内容（提交必填）</view><textarea value="{{check.content}}" maxlength="10000" auto-height disabled="{{!editable || busy}}" data-id="{{check.id}}" data-field="content" bindinput="checkInput" />
-        <radio-group data-id="{{check.id}}" data-field="result" bindchange="checkInput"><label class="inspection-choice" wx:for="{{resultOptions}}" wx:for-item="result" wx:key="key"><radio value="{{result.key}}" checked="{{check.result === result.key}}" disabled="{{!editable || busy}}" />{{result.label}}</label></radio-group>
+        <view class="label">关联位置（选填）</view>
+        <view class="pre space-location">{{check.locationText}}</view>
+        <button wx:if="{{editable}}" class="small" disabled="{{busy}}" data-id="{{check.id}}" bindtap="openSpaces">选择关联位置</button>
+        <radio-group data-id="{{check.id}}" data-field="result" bindchange="checkInput"><label class="inspection-choice" wx:for="{{resultOptions}}" wx:for-item="result" wx:key="key"><radio value="{{result.key}}" checked="{{check.result === result.key}}" disabled="{{!editable || busy || (check.resultLocked && result.key !== 'noncompliant')}}" />{{result.label}}</label></radio-group>
         <view class="label">现场照片（{{check.photos.length + check.localMedia.length}}）</view>
         <view class="muted">可选；作为该项检查记录凭证，每项最多 10 张，与问题附件共用 50 个附件上限。</view>
         <view wx:for="{{check.photos}}" wx:for-item="file" wx:key="url">
@@ -65,6 +68,7 @@
         </view>
         <block wx:if="{{editable}}"><button class="small" disabled="{{busy}}" data-id="{{check.id}}" data-source="camera" bindtap="chooseCheckPhoto">拍照</button><button class="small" disabled="{{busy}}" data-id="{{check.id}}" data-source="album" bindtap="chooseCheckPhoto">相册选图</button></block>
         <view class="muted" wx:if="{{check.result === 'noncompliant'}}">点击“问题”直接填写问题情况，可补充附件。</view>
+        <view class="muted">问题数量：{{check.problemCount}}</view>
         <button data-id="{{check.id}}" bindtap="openProblems">问题（{{check.problems.length}}）</button><button wx:if="{{editable}}" disabled="{{busy}}" data-id="{{check.id}}" bindtap="deleteCheckItems">删除此项</button>
       </view>
     </checkbox-group>
@@ -136,7 +140,9 @@
   <view class="inspection-overlay" wx:if="{{problemPanel}}">
     <view class="inspection-panel-head"><view class="label">检查项问题</view><button bindtap="cancelProblems">关闭</button></view>
     <scroll-view scroll-y class="inspection-panel-body">
-      <view class="pre">{{problemPanel.content || '尚未填写检查内容'}}</view><view class="muted">确认后仅回填本机草稿，仍需联网保存巡视。现场照片请在表单底部统一上传。</view>
+      <view class="pre">{{problemPanel.content || '尚未填写检查内容'}}</view>
+      <view class="pre space-location">所属检查项位置：{{problemPanel.locationText}}</view>
+      <view class="muted">确认后仅回填本机草稿，仍需联网保存巡视。位置在检查项上维护，问题自动继承。现场照片请在表单底部统一上传。</view>
       <view class="error">{{panelError}}</view><view class="error">{{error}}</view>
       <view class="inspection-item" wx:for="{{problemPanel.problems}}" wx:for-item="problem" wx:key="id">
         <view class="label">问题说明</view><textarea value="{{problem.description}}" focus="{{problemPanel.focusId === problem.id}}" placeholder="填写问题情况、位置与处理建议" maxlength="10000" auto-height disabled="{{!editable}}" data-id="{{problem.id}}" data-field="description" bindinput="problemInput" />
@@ -148,5 +154,23 @@
       <button wx:if="{{editable && panelError}}" bindtap="cacheProblemPanel">重试暂存问题编辑</button>
     </scroll-view>
     <view class="inspection-panel-footer"><button wx:if="{{editable}}" class="primary" bindtap="confirmProblems">确认问题</button><button bindtap="cancelProblems">{{editable ? '取消修改' : '关闭'}}</button></view>
+  </view>
+  <view class="inspection-overlay inspection-space-overlay" wx:if="{{spacePanel}}">
+    <view class="inspection-panel-head"><view class="label">关联位置（最多 50 个）</view><button bindtap="closeSpaces">取消</button></view>
+    <scroll-view scroll-y class="inspection-panel-body">
+      <view class="muted">选择建筑或整层不会自动勾选房间。确认后回填当前检查项草稿，取消不改变原位置。</view>
+      <view class="space-location" wx:for="{{spaceSelected}}" wx:key="spaceId">{{item.path}}<button class="small" data-id="{{item.spaceId}}" bindtap="toggleSpace">移除</button></view>
+      <input value="{{spaceQuery}}" placeholder="搜索建筑、楼层、房号" bindinput="spaceQueryInput" bindconfirm="searchSpaces" /><button bindtap="searchSpaces">搜索 / 重试</button>
+      <view>{{spaceBreadcrumb}}</view><button wx:if="{{spaceHasParent}}" bindtap="spaceUp">返回上级</button>
+      <view class="error">{{spaceError}}</view><view class="muted" wx:if="{{spaceLoading}}">正在加载…</view>
+      <view class="inspection-item" wx:for="{{spaceRows}}" wx:key="id">
+        <view class="space-location">{{item.path}}</view>
+        <button data-id="{{item.id}}" bindtap="toggleSpace">{{item.checked ? '已选择 · 取消' : '选择此位置'}}</button>
+        <button wx:if="{{item.nodeType !== 'room'}}" data-id="{{item.id}}" bindtap="descendSpace">查看下级</button>
+      </view>
+      <view class="muted" wx:if="{{!spaceLoading && !spaceError && !spaceRows.length}}">暂无可选位置；位置为选填，可取消后继续记录。</view>
+      <view class="row"><button disabled="{{spaceLoading || spacePage <= 1}}" data-delta="-1" bindtap="spacePageChange">上一页</button><view>第 {{spacePage}} 页</view><button disabled="{{spaceLoading || !spaceMore}}" data-delta="1" bindtap="spacePageChange">下一页</button></view>
+    </scroll-view>
+    <view class="inspection-panel-footer"><button class="primary" bindtap="confirmSpaces">确认位置</button><button bindtap="closeSpaces">取消</button></view>
   </view>
 </view>

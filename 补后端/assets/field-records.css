@@ -118,6 +118,8 @@
 .fw .fw-chip.diary-related-badge { margin-left:8px; padding:4px 10px; border:1px solid #BFDBFE; background:#DBEAFE; color:#1D4ED8; vertical-align:middle; cursor:pointer; }
 .diary-local-state { display:block; margin-top:4px; color:#92400E; }
 /* 日志“引用监理日记”选择面板：复用日记侧当天摘要卡片风格 */
+.log-ref-entry { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin:0 0 18px; padding:10px 14px; border:1px solid #BFDBFE; border-radius:10px; background:#F8FBFF; color:#334155; font-size:13px; }
+.log-ref-entry button { border-color:#2563EB !important; color:#1D4ED8 !important; font-weight:600; }
 .log-ref-filters { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:10px 0; font-size:13px; color:#334155; }
 .log-ref-filters label { display:inline-flex; align-items:center; gap:6px; }
 .log-ref-filters input { padding:4px 8px; border:1px solid #CBD5E1; border-radius:6px; font-size:13px; }
@@ -137,6 +139,7 @@
 }
 @media print {
   .diary-day-panel button, .diary-related-panel button { display:none !important; }
+  .log-ref-entry { display:none !important; }
 }
 
 /* 截图未包含、但现有提交模型仍需要的字段：保留取值与提交，不冒充模板字段 */
@@ -299,6 +302,10 @@ body.fw-modal-open { overflow:hidden; }
 .ic-results legend { font-size:12px; color:#64748B; margin-bottom:8px; }
 .ic-results label { display:flex; align-items:center; gap:5px; min-height:36px; white-space:nowrap; }
 .ic-actions { display:flex; flex-direction:column; gap:8px; }
+.ic-space-tags { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 8px; }
+.ic-space-tags span { display:inline-flex; align-items:center; gap:4px; padding:3px 8px; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:6px; font-size:12px; color:#1D4ED8; overflow-wrap:anywhere; }
+.ic-problem-count { font-size:12px; color:#64748B; line-height:1.7; }
+.ic-space-readonly { font-size:12px; color:#475569; background:#F8FAFC; border:1px dashed #CBD5E1; border-radius:6px; padding:6px 8px; margin:6px 0; overflow-wrap:anywhere; }
 .ic-workspace button { min-height:44px; white-space:normal; }
 .ic-overlay { position:fixed; inset:0; z-index:1100; display:flex; justify-content:center; align-items:center; background:rgba(15,23,42,.5); padding:24px; }
 .ic-overlay .ic-dialog { max-width:760px; max-height:calc(100dvh - 48px); }

@@ -6,11 +6,13 @@ const confirm = content => new Promise(resolve => wx.showModal({ title: '请确�
 module.exports = {
   refreshChecklist(draft) {
     if (this.kind !== 'daily-inspections') return;
+    this.closeSpaces();
     this.problemEdit = draft && draft.problemEdit ? C.clone(draft.problemEdit) : null;
     this.selectedItems = new Set();
     try {
       const data = C.parse(this.data.body.checklist);
-      this.setData({ checkItems: data.items.map(item => Object.assign({}, item, { photos: item.photos || [], localMedia: this.data.media.filter(m => m.itemId === item.id && !m.problemId) })), checkSummary: C.summary(data), checkError: '', resultOptions: Object.keys(C.results).map(key => ({ key, label: C.results[key] })) });
+      this.setData({ checkItems: data.items.map(item => Object.assign({}, item, { photos: item.photos || [], localMedia: this.data.media.filter(m => m.itemId === item.id && !m.problemId),
+        locationText: C.locationText(item), problemCount: item.problems.length, resultLocked: item.problems.length > 0 })), checkSummary: C.summary(data), checkError: '', resultOptions: Object.keys(C.results).map(key => ({ key, label: C.results[key] })) });
       this.renderProblemPanel();
       if (this.problemEdit && this.data.editable && wx.enableAlertBeforeUnload) wx.enableAlertBeforeUnload({ message: '问题尚未确认，请先确认或取消修改' });
     } catch (e) { this.setData({ checkItems: [], checkError: e.message, checkSummary: e.message }); }
@@ -18,17 +20,19 @@ module.exports = {
   checklistGuard() {
     if (this.kind !== 'daily-inspections') return true;
     if (this.problemEdit) { this.fail(new Error('请先确认或取消问题编辑，再保存、提交或离开巡视')); return false; }
+    if (this.spaceSession) { this.fail(new Error('请先确认或取消位置选择，再保存、提交或离开巡视')); return false; }
     if (this.data.checkError) { this.fail(new Error(this.data.checkError)); return false; }
     return true;
   },
-  checklistWritable() { return this.kind === 'daily-inspections' && this.data.editable && !this.data.busy && !this.problemEdit && !this.data.checkError; },
+  checklistWritable() { return this.kind === 'daily-inspections' && this.data.editable && !this.data.busy && !this.problemEdit && !this.spaceSession && !this.data.checkError; },
   applyChecklist(data, media) {
     const next = media || this.data.media;
     // 已上传的检查项照片写回清单，未上传的仍以本机 media 显示并等待同步
     const merged = C.parse(C.withMedia(data, next));
     const raw = C.stringify(merged);
     const checkItems = merged.items.map(item => Object.assign({}, item, { selected: !!this.selectedItems && this.selectedItems.has(item.id),
-      photos: item.photos || [], localMedia: next.filter(m => m.itemId === item.id && !m.problemId) }));
+      photos: item.photos || [], localMedia: next.filter(m => m.itemId === item.id && !m.problemId),
+      locationText: C.locationText(item), problemCount: item.problems.length, resultLocked: item.problems.length > 0 }));
     this.setData({ body: Object.assign({}, this.data.body, { checklist: raw }), media: next, checkItems, checkSummary: C.summary(raw) });
     return this.persist();
   },
@@ -41,6 +45,7 @@ module.exports = {
     try {
       const data = C.parse(this.data.body.checklist), item = data.items.find(i => i.id === e.currentTarget.dataset.id), field = e.currentTarget.dataset.field;
       if (!item || !['content', 'result'].includes(field)) return;
+      if (field === 'result' && item.problems.length && e.detail.value !== 'noncompliant') throw new Error('该检查项已确认问题，结果只能是不符合；请先移除问题后再改判');
       item[field] = e.detail.value;
       this.applyChecklist(data);
     } catch (e) { this.fail(e); }
@@ -61,7 +66,7 @@ module.exports = {
     } catch (e) { this.fail(e); }
   },
   openProblems(e) {
-    if (this.data.busy || this.problemEdit || this.data.checkError) return;
+    if (this.data.busy || this.problemEdit || this.spaceSession || this.data.checkError) return;
     try {
       const item = C.parse(this.data.body.checklist).items.find(i => i.id === e.currentTarget.dataset.id); if (!item) return;
       this.problemEdit = { itemId: item.id, content: item.content, problems: C.clone(item.problems), dirty: false };
@@ -78,7 +83,9 @@ module.exports = {
     const panel = this.problemEdit;
     const user = api.session() || {};
     const focusId = panel && panel.focusId || '';
-    this.setData({ problemPanel: panel ? { content: panel.content, focusId, problems: panel.problems.map(p => Object.assign({}, p, {
+    // 位置归属检查项：面板顶部只读展示所属项位置，问题不再单独选位置
+    const owner = panel ? C.parse(this.data.body.checklist).items.find(i => i.id === panel.itemId) : null;
+    this.setData({ problemPanel: panel ? { content: panel.content, focusId, locationText: C.locationText(owner || {}), problems: panel.problems.map(p => Object.assign({}, p, {
       discoverer: p.foundByName || (user.userName || '当前填写人') + '（未同步）',
       files: p.attachments
     })) } : null });
@@ -98,6 +105,70 @@ module.exports = {
     if (!p || field !== 'description') return;
     p.description = e.detail.value;
     this.problemEdit.dirty = true; this.cacheProblemPanel();
+  },
+  openSpaces(e) {
+    if (!this.checklistWritable()) return;
+    try {
+      const item = C.parse(this.data.body.checklist).items.find(i => i.id === e.currentTarget.dataset.id); if (!item) return;
+      const projectId = this.data.body.projectId, token = (api.session() || {}).token;
+      // 位置会话绑定检查项 ID；确认后写检查项草稿，取消不改原位置
+      this.spaceSession = { itemId: item.id, projectId, token, legacy: C.locationIds(item).length > 50,
+        selected: new Map(C.locationIds(item).map(id => [id, (item.spaceSnapshots || []).find(s => s.spaceId === id)?.path || ('位置 #' + id)])), ancestors: [], rows: [], page: 1, keyword: '', sequence: 0 };
+      this.setData({ spacePanel: true, spaceQuery: '', spaceError: '' }); this.renderSpaces(); void this.loadSpaces();
+    } catch (e) { this.fail(e); }
+  },
+  spaceValid(s) { return !!s && this.spaceSession === s && !this.unloaded && api.userId() === this.uid && (api.session() || {}).token === s.token && this.data.body.projectId === s.projectId && !this.problemEdit && this.data.editable; },
+  closeSpaces() { this.spaceSession = null; this.setData({ spacePanel: false }); },
+  renderSpaces() {
+    const s = this.spaceSession; if (!s) return;
+    this.setData({ spaceRows: s.rows.map(n => Object.assign({}, n, { checked: s.selected.has(n.id) })), spaceSelected: Array.from(s.selected, ([spaceId, path]) => ({ spaceId, path })), spaceBreadcrumb: s.ancestors.map(n => n.name).join(' / ') || '项目全部建筑', spacePage: s.page, spaceMore: s.page * 30 < (s.total || 0), spaceHasParent: !!s.ancestors.length });
+  },
+  async loadSpaces() {
+    const s = this.spaceSession; if (!this.spaceValid(s)) return;
+    const seq = ++s.sequence; s.rows = []; this.renderSpaces(); this.setData({ spaceLoading: true, spaceError: '' });
+    try {
+      const data = await api.request('/project-spaces' + (s.keyword ? '/search' : ''), 'GET', { projectId: s.projectId, parentId: s.keyword ? null : (s.ancestors[s.ancestors.length - 1] || {}).id, keyword: s.keyword || undefined, selectable: true, pageNum: s.page, pageSize: 30 });
+      if (!this.spaceValid(s) || s.sequence !== seq) return;
+      s.rows = data.list; s.total = data.total; this.renderSpaces();
+    } catch (e) { if (this.spaceValid(s) && s.sequence === seq) this.setData({ spaceError: e.message + '。已有位置仍保留；联网后可重试，不能新增未读取的位置。' }); }
+    finally { if (this.spaceValid(s) && s.sequence === seq) this.setData({ spaceLoading: false }); }
+  },
+  spaceQueryInput(e) { this.setData({ spaceQuery: e.detail.value }); },
+  searchSpaces() { const s = this.spaceSession; if (!this.spaceValid(s)) return; s.keyword = String(this.data.spaceQuery || '').trim(); s.page = 1; void this.loadSpaces(); },
+  async descendSpace(e) {
+    const s = this.spaceSession; if (!this.spaceValid(s)) return;
+    const node = s.rows.find(n => n.id === Number(e.currentTarget.dataset.id)); if (!node || node.nodeType === 'room') return;
+    const seq = ++s.sequence;
+    try {
+      const path = await api.request('/project-spaces/' + node.id + '/path');
+      if (!this.spaceValid(s) || s.sequence !== seq) return;
+      s.ancestors = path; s.page = 1; s.keyword = ''; this.setData({ spaceQuery: '' }); void this.loadSpaces();
+    } catch (e) { if (this.spaceValid(s) && s.sequence === seq) this.setData({ spaceError: e.message }); }
+  },
+  spaceUp() { const s = this.spaceSession; if (!this.spaceValid(s)) return; s.ancestors.pop(); s.keyword = ''; s.page = 1; this.setData({ spaceQuery: '' }); void this.loadSpaces(); },
+  spacePageChange(e) { const s = this.spaceSession; if (!this.spaceValid(s)) return; s.page = Math.max(1, s.page + Number(e.currentTarget.dataset.delta)); void this.loadSpaces(); },
+  toggleSpace(e) {
+    const s = this.spaceSession; if (!this.spaceValid(s)) return;
+    const id = Number(e.currentTarget.dataset.id), node = s.rows.find(n => n.id === id);
+    if (s.selected.has(id)) s.selected.delete(id);
+    else if (node) {
+      // 历史合并超过 50 个的检查项只能保留或减少，不能新增
+      if (s.legacy) { this.setData({ spaceError: '历史关联位置已超过 50 个，只能保留或减少，不能新增' }); return; }
+      if (s.selected.size >= 50) { this.setData({ spaceError: '每个检查项最多关联 50 个位置' }); return; }
+      s.selected.set(id, node.path);
+    }
+    this.renderSpaces();
+  },
+  confirmSpaces() {
+    const s = this.spaceSession; if (!this.spaceValid(s)) return;
+    try {
+      const data = C.parse(this.data.body.checklist), item = data.items.find(i => i.id === s.itemId);
+      // 检查项已删除时迟到确认不得回填
+      if (!item) { this.closeSpaces(); return; }
+      item.spaceIds = Array.from(s.selected.keys()).sort((a, b) => a - b);
+      item.spaceSnapshots = item.spaceIds.map(spaceId => ({ spaceId, path: s.selected.get(spaceId) }));
+      this.closeSpaces(); this.applyChecklist(data);
+    } catch (e) { this.setData({ spaceError: e.message }); }
   },
   appendProblem() {
     const p = this.problemEdit, others = C.parse(this.data.body.checklist).items.filter(i => i.id !== p.itemId).reduce((n, i) => n + i.problems.length, 0);
@@ -124,7 +195,7 @@ module.exports = {
     if (p !== this.problemEdit) return;
     try {
       if (this.data.editable) drafts.saveProblemEdit(this.localId, null);
-      this.problemEdit = null; this.renderProblemPanel();
+      this.closeSpaces(); this.problemEdit = null; this.renderProblemPanel();
       if (!this.data.storageFailed && wx.disableAlertBeforeUnload) wx.disableAlertBeforeUnload();
     } catch (e) { this.setData({ panelError: e.message }); }
   },
@@ -133,7 +204,17 @@ module.exports = {
     try {
       const data = C.parse(this.data.body.checklist), item = data.items.find(i => i.id === p.itemId);
       if (!item) throw new Error('检查项已变化，请取消后重新打开');
-      item.problems = C.clone(p.problems);
+      const problems = C.clone(p.problems);
+      // 旧本机问题副本可能仍带问题级位置：确认时去重合并到所属检查项，取消时不改正文
+      const mergedIds = new Set(C.locationIds(item)), snapshots = new Map((item.spaceSnapshots || []).map(s => [s.spaceId, s]));
+      problems.forEach(q => {
+        C.locationIds(q).forEach(id => { mergedIds.add(id); if (!snapshots.has(id)) { const s = (q.spaceSnapshots || []).find(x => x.spaceId === id); if (s) snapshots.set(id, s); } });
+        delete q.spaceIds; delete q.spaceSnapshots;
+      });
+      if (mergedIds.size) { item.spaceIds = Array.from(mergedIds).sort((a, b) => a - b); item.spaceSnapshots = item.spaceIds.map(id => snapshots.get(id)).filter(Boolean); }
+      item.problems = problems;
+      // 确认问题后自动不符合；删除最后一个问题保留原结果，不自动判为符合
+      if (item.problems.length) item.result = 'noncompliant';
       // 问题附件新增入口已下线：仅保留本机已有媒体（含历史问题照片）随同步回写，不再从问题面板收集
       const media = this.data.media;
       const body = Object.assign({}, this.data.body, { checklist: C.withMedia(data, media) });

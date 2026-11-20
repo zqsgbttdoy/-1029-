@@ -29,6 +29,7 @@ public class FieldRecordService {
     private final ProjectAccessService access;
     private final AttachmentAccessService attachments;
     private final InspectionChecklist checklists;
+    private final InspectionProblemLocationService problemLocations;
     private final ObjectMapper mapper;
     private final Validator validator;
     private final PlatformTransactionManager transactions;
@@ -53,6 +54,7 @@ public class FieldRecordService {
         count.select(cb.count(countRoot)).where(filters(kind, countRoot, cb, projectId, code, status, from, to, authorId));
         var records = em.createQuery(query).setFirstResult((pageNum - 1) * pageSize).setMaxResults(pageSize).getResultList();
         fillDiaryNames(records);
+        records.forEach(this::readable);
         return new PageResult<>(records, em.createQuery(count).getSingleResult(), pageNum, pageSize);
     }
 
@@ -82,6 +84,15 @@ public class FieldRecordService {
         if (record == null || "inactive".equals(record.getStatus())) throw new BusinessException(404, "记录不存在");
         checkVisible(kind, record);
         fillDiaryNames(List.of(record));
+        return readable(record);
+    }
+
+    /** 只读视图：旧 v1 正文输出规范化副本；先脱离 JPA 管理再替换，避免读取时写回数据库，历史事件快照不受影响。 */
+    private FieldRecord readable(FieldRecord record) {
+        if (record instanceof DailyInspection daily) {
+            String view = checklists.view(daily.getChecklist());
+            if (view != null && !view.equals(daily.getChecklist())) { em.detach(daily); daily.setChecklist(view); }
+        }
         return record;
     }
 
@@ -147,8 +158,9 @@ public class FieldRecordService {
                 em.persist(record);
                 em.flush();
                 if (record instanceof SupervisionDiary diary) diaryReferences.sync(diary);
+                if (record instanceof DailyInspection daily) problemLocations.sync(daily);
                 event(kind, record, "create", null);
-                return record;
+                return readable(record);
             });
         } catch (DataIntegrityViolationException | jakarta.persistence.PersistenceException | BusinessException e) {
             if (e instanceof BusinessException business && business.getCode() != 409) throw e;
@@ -174,7 +186,7 @@ public class FieldRecordService {
         checkVisible(kind, record);
         if (!fingerprint.equals(record.getRequestHash())) throw new BusinessException(409, "同一请求标识不能提交不同内容");
         fillDiaryNames(List.of(record));
-        return record;
+        return readable(record);
     }
 
     @Transactional
@@ -195,8 +207,9 @@ public class FieldRecordService {
         em.flush();
         if (record instanceof SupervisionDiary diary) diaryReferences.sync(diary);
         else if (kind.isInspection()) diaryReferences.invalidate(kind.getPath(), record, false);
+        if (record instanceof DailyInspection daily) problemLocations.sync(daily);
         event(kind, record, "save", null);
-        return record;
+        return readable(record);
     }
 
     @Transactional
@@ -206,7 +219,7 @@ public class FieldRecordService {
         applyRequestedStatus(kind, record, "submitted");
         em.flush();
         event(kind, record, "submit", null);
-        return record;
+        return readable(record);
     }
 
     @Transactional
@@ -242,6 +255,7 @@ public class FieldRecordService {
         em.flush();
         if (kind == FieldRecordKind.DIARY) diaryReferences.deleteDiary(id);
         else if (kind.isInspection()) diaryReferences.invalidate(kind.getPath(), record, true);
+        if (record instanceof DailyInspection daily) problemLocations.sync(daily);
         event(kind, record, "delete", null);
     }
 
@@ -317,6 +331,7 @@ public class FieldRecordService {
         }
         Collections.reverse(result);
         fillDiaryNames(result);
+        result.forEach(this::readable);
         return result;
     }
 
@@ -347,6 +362,7 @@ public class FieldRecordService {
                 // 巡视时间已合并为单一 startTime：历史记录的 endTime 仅原样保留，不再参与先后校验
                 daily.setChecklist(checklists.normalize(daily.getChecklist(), previous instanceof DailyInspection old ? old.getChecklist() : null,
                         access.currentUser().getId(), access.currentUser().getName()));
+                daily.setChecklist(problemLocations.normalize(daily.getChecklist(), previous instanceof DailyInspection old ? old.getChecklist() : null, daily.getProjectId()));
             }
             if (record instanceof SupervisionLog log) {
                 log.setParticipants(validateParticipants(log, fields.get("participants")));

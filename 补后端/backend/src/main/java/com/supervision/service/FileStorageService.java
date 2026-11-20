@@ -25,6 +25,17 @@ public class FileStorageService {
         this.attachments = attachments;
     }
 
+    /** 保存资料时以磁盘实际文件大小为准，不相信客户端提交的大小。 */
+    public long size(String url) {
+        String normalized = attachments.normalize(url);
+        Path file = root.resolve(normalized.substring("/api/uploads/".length())).normalize();
+        try {
+            if (!file.startsWith(root) || !Files.isRegularFile(file) || !file.toRealPath().startsWith(root.toRealPath()))
+                throw new BusinessException(404, "附件不存在");
+            return Files.size(file);
+        } catch (java.io.IOException e) { throw new BusinessException(404, "附件不存在或不可读取"); }
+    }
+
     public Map<String, Object> upload(MultipartFile file) {
         if (file == null || file.isEmpty()) throw new BusinessException("上传文件不能为空");
         String original = file.getOriginalFilename();

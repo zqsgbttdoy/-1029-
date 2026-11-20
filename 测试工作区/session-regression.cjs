@@ -102,8 +102,8 @@ async function main() {
   const e = tab(); e.App.saveSession(login(7, '离线用户')); e.location.pathname = '/index.html'; e.fetch = () => { throw new Error('网络已断开'); }; e.App.logout();
   check('同步网络异常不会阻止退出', () => assert.equal(e.location.redirect, 'login.html'));
   const pages = fs.readdirSync(root).filter(f => f.endsWith('.html') && !['login.html', 'welcome.html'].includes(f));
-  check('24个业务页统一接入会话基座且脚本语法有效', () => {
-    assert.equal(pages.length, 24);
+  check('25个业务页统一接入会话基座且脚本语法有效', () => {
+    assert.equal(pages.length, 25);
     for (const page of pages) {
       const html = fs.readFileSync(path.join(root, page), 'utf8');
       assert.ok(html.includes('assets/app.js'), page);
@@ -176,6 +176,7 @@ function safetyHarness() {
   }
   const document = new Node('document'); document.body = document.appendChild(new Node('body'));
   document.createElement = tag => new Node(tag);
+  document.createTextNode = text => { const n = new Node('#text'); n.text = String(text); return n; };
   document.getElementById = id => document.querySelector('#' + id);
   parse(html.slice(html.indexOf('<body>') + 6, html.indexOf('    <script>', html.indexOf('<body>'))), document.body);
   const state = { writes: [], reads: [], downloads: [], toasts: [], projects: [{ id: 1, name: '测试工程一' }], records: [], user: { userId: 7, userName: '安全监理员' } };
@@ -198,8 +199,12 @@ function safetyHarness() {
       return { list: state.records, total: state.records.length };
     },
     apiFetch: async (url, options) => {
-      state.writes.push({ url, options: structuredClone(options) });
+      // 只记录写操作；目录树/版本历史/审核授权等 GET 不计入 writes。
+      if (options && options.method && options.method !== 'GET') state.writes.push({ url, options: structuredClone(options) });
       if (state.write) return state.write(url, options);
+      if (url.startsWith('/field/summary')) return { canReview: !!state.canReview };
+      if (url.endsWith('/versions')) return structuredClone(state.versions || []);
+      if (url.endsWith('/new-version')) return structuredClone(state.nextVersion || { id: 52, status: 'draft', version: 2 });
       return { ...options.body, id: 51, authorId: 7, version: 1 };
     }
   };
@@ -207,7 +212,17 @@ function safetyHarness() {
   for (const script of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) if (!script[1].includes('src=')) vm.runInContext(script[2], context);
   state.context = context; state.html = html; state.$ = id => document.getElementById(id);
   state.ready = async () => { await new Promise(resolve => setImmediate(resolve)); state.writes = []; state.reads = []; };
-  state.openRecord = record => { context.tableData = [context.mapLog(record)]; context.filteredData = context.tableData.slice(); context.openEditModal(1); };
+  // 权限范式下编辑仅限本人：草稿直接回显，已驳回/已通过合成下一版草稿与版本历史。
+  state.openRecord = async record => {
+    context.tableData = [context.mapLog(record)]; context.filteredData = context.tableData.slice();
+    if (record.status === 'draft') { state.versions = [record]; state.nextVersion = null; }
+    else {
+      const draft = { ...record, id: record.id + 100, status: 'draft', version: (record.version || 1) + 1, sourceRecordId: record.id, reviewerId: null, reviewerName: null, rejectReason: null };
+      state.nextVersion = draft; state.versions = [record, draft];
+    }
+    await context.openEditModal(1);
+    state.writes = []; state.reads = [];
+  };
   return state;
 }
 async function safetyFormChecks() {
@@ -249,11 +264,11 @@ async function safetyFormChecks() {
   });
   await run('草稿回显全部原字段、原人员和附件，不随筛选或列表漂移', async () => {
     const s = safetyHarness(); await s.ready();
-    const record = { id: 12, code: 'AQ-old', projectId: 8, logDate: '2020-01-02', authorId: 20, authorName: '原填写人', reviewerId: 21,
+    const record = { id: 12, code: 'AQ-old', projectId: 8, logDate: '2020-01-02', authorId: 7, authorName: '原填写人', reviewerId: 21,
       status: 'draft', weather: '阴', wind: '三级', temperature: '12℃', content: '原施工\n部位', inspection: '资料原文', safety: '复查中', majorIssue: '主管检查',
       photos: JSON.stringify([{ url: '/uploads/photo.png', name: '现场', remark: '照片说明' }]),
       attachments: JSON.stringify([{ url: '/uploads/a.pdf', name: '验收单.pdf', size: '10', dirs: ['旧目录'], time: '历史时间' }]) };
-    s.openRecord(record); assert.equal(s.$('safetyAuthor').textContent, '原填写人'); assert.equal(s.$('safetyReviewer').textContent, '用户#21');
+    await s.openRecord(record); assert.equal(s.$('safetyAuthor').textContent, '原填写人'); assert.equal(s.$('safetyReviewer').textContent, '用户#21');
     assert.equal(s.$('safetyLogDate').value, record.logDate); assert.equal(s.$('safetyContent').value, record.content);
     s.$('projectFilter').value = '1'; s.context.tableData = []; s.context.filteredData = [];
     s.$('safetyLogDate').value = '2026-10-28'; s.$('projectSelect').value = '1'; await s.context.saveDraft();
@@ -263,7 +278,7 @@ async function safetyFormChecks() {
   });
   await run('从编辑转新建清空正文天气人员附件及历史页签', async () => {
     const s = safetyHarness(); await s.ready();
-    s.openRecord({ id: 2, code: 'AQ-2', projectId: 1, logDate: '2020-01-01', authorName: '旧人', reviewerName: '旧审核人', status: 'rejected', version: 2, content: '旧正文', weather: '旧天气', photos: '[{"url":"/uploads/old.png"}]' });
+    await s.openRecord({ id: 2, code: 'AQ-2', projectId: 1, logDate: '2020-01-01', authorId: 7, authorName: '旧人', reviewerName: '旧审核人', status: 'rejected', version: 2, content: '旧正文', weather: '旧天气', photos: '[{"url":"/uploads/old.png"}]' });
     assert.ok(s.context.document.querySelector('#createModal .version-tabs'));
     s.context.openCreateModal();
     assert.equal(s.$('safetyContent').value, ''); assert.equal(s.$('safetyWeather').value, ''); assert.equal(s.$('safetyReviewer').textContent, '—');
@@ -275,7 +290,7 @@ async function safetyFormChecks() {
     const s = safetyHarness(); await s.ready(); s.context.openCreateModal(); s.$('safetyContent').value = '手写施工进度'; await s.context.submitLog();
     assert.equal(s.writes.length, 2); assert.equal(s.writes[0].options.method, 'POST'); assert.equal(s.writes[0].options.body.status, 'draft');
     assert.equal(s.writes[1].url, '/safety-logs/51'); assert.equal(s.writes[1].options.body.status, 'submitted'); assert.equal(s.writes[1].options.body.content, '手写施工进度');
-    s.writes = []; s.openRecord({ id: 18, code: 'AQ-18', projectId: 1, logDate: '2020-01-01', status: 'draft' }); await s.context.submitLog();
+    s.writes = []; await s.openRecord({ id: 18, code: 'AQ-18', projectId: 1, logDate: '2020-01-01', authorId: 7, status: 'draft' }); await s.context.submitLog();
     assert.equal(s.writes.length, 1); assert.equal(s.writes[0].url, '/safety-logs/18'); assert.equal(s.writes[0].options.body.status, 'submitted');
   });
   await run('提交失败保留正文与已创建ID，重试不重复新建', async () => {
@@ -294,7 +309,7 @@ async function safetyFormChecks() {
   });
   await run('待审核、已批准记录不进入编辑，待审核筛选与导出契约一致', async () => {
     const s = safetyHarness(); await s.ready();
-    for (const status of ['submitted', 'approved']) { s.openRecord({ id: 8, projectId: 1, logDate: '2020-01-01', status }); assert.equal(s.$('createModal').classList.contains('show'), false); }
+    for (const status of ['submitted', 'approved']) { await s.openRecord({ id: 8, projectId: 1, logDate: '2020-01-01', status }); assert.equal(s.$('createModal').classList.contains('show'), false); }
     s.records = [{ id: 8, projectId: 1, status: 'submitted' }]; s.$('statusFilter').value = 'pending'; await s.context.loadData();
     assert.equal(s.reads.at(-1).params.status, 'submitted'); assert.equal(s.context.filteredData[0].status, 'pending');
     s.context.exportWordBatch(); await Promise.resolve(); assert.match(s.downloads[0], /status=submitted/);
@@ -327,14 +342,19 @@ async function safetyFormChecks() {
   });
   await run('审批入口继续走原专用接口，版本切换使用正在编辑的记录', async () => {
     const s = safetyHarness(); await s.ready();
-    const first = s.context.mapLog({ id: 1, projectId: 1, logDate: '2020-01-01', status: 'rejected', version: 1 });
-    const second = s.context.mapLog({ id: 2, projectId: 1, logDate: '2020-01-02', status: 'rejected', version: 4, content: '第二份原文' });
-    s.context.tableData = [first, second]; s.context.filteredData = [first, second]; s.context.openEditModal(2);
+    const second = { id: 2, projectId: 1, logDate: '2020-01-02', authorId: 7, status: 'rejected', version: 4, content: '第二份原文', photos: '[]', attachments: '[]' };
+    await s.openRecord(second);
     const tabs = s.context.document.querySelectorAll('#createModal .version-tab');
     s.context.switchVersionTab(tabs[0], 4); assert.equal(s.$('safetyContent').value, '第二份原文');
     s.context.switchVersionTab(tabs[1], 5); assert.equal(s.$('safetyContent').parentNode.parentNode.style.display, '');
-    s.context.closeModal('createModal'); s.context.approveLog(2); await new Promise(resolve => setImmediate(resolve));
-    assert.equal(s.writes[0].url, '/safety-logs/2/approve'); assert.equal(s.writes[0].options.body.status, 'approved');
+    s.context.closeModal('createModal');
+    // 审批不再依赖角色视角：待审核记录 + 项目审核授权即可在列表行直接审批。
+    const pending = s.context.mapLog({ id: 3, projectId: 1, logDate: '2020-01-03', authorId: 7, status: 'submitted', version: 1, content: '待审原文', photos: '[]', attachments: '[]' });
+    s.context.tableData = [pending]; s.context.filteredData = [pending];
+    s.context.safetyReviewMap = { 1: true };
+    s.writes = [];
+    s.context.approveLog(1); await new Promise(resolve => setImmediate(resolve));
+    assert.equal(s.writes[0].url, '/safety-logs/3/approve'); assert.equal(s.writes[0].options.body.status, 'approved');
   });
   await run('共享CSS包含两列、窄屏单列、长提示及独立滚动规则', async () => {
     const css = fs.readFileSync(path.join(root, 'assets/field-records.css'), 'utf8');

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>监理现场管理系统 - 建筑详情管理</title>
+<script src="assets/app.js"></script>
+<link rel="stylesheet" href="assets/building-management.css">
+<link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/responsive.css">
+<link rel="stylesheet" href="assets/space-picker.css">
+</head>
+<body>
+<aside class="sidebar">
+<div class="sidebar-logo"><h2>监理现场管理系统</h2></div>
+<div class="menu-group"><a class="menu-item" href="index.html"><span class="icon">▦</span>仪表盘</a></div>
+<div class="menu-group"><div class="menu-group-title">项目管理</div><a class="menu-item" href="project-ledger.html"><span class="icon">▤</span>项目台账</a><a class="menu-item active" href="building-management.html"><span class="icon">▥</span>建筑详情管理</a></div>
+<div class="menu-group"><div class="menu-group-title">监理现场工作</div><a class="menu-item" href="daily-inspection.html">日常巡检</a><a class="menu-item" href="sideline-inspection.html">旁站</a><a class="menu-item" href="supervision-notice.html">监理通知单</a><a class="menu-item" href="work-contact.html">工作联系单</a><a class="menu-item" href="supervision-diary.html">监理日记</a><a class="menu-item" href="supervision-log.html">监理日志</a><a class="menu-item" href="safety-log.html">监理安全日志</a><a class="menu-item" href="meeting-minutes.html">会议纪要</a><a class="menu-item" href="supervision-monthly-report.html">监理月报</a></div>
+<div class="menu-group"><div class="menu-group-title">项目资料</div><a class="menu-item" href="sub-item-database.html">工程资料目录设置</a><a class="menu-item" href="project-data-upload.html">工程资料上传</a></div>
+<div class="menu-group"><div class="menu-group-title">数据统计</div><a class="menu-item" href="diary-statistics.html">日记统计</a><a class="menu-item" href="diary-report.html">日记报表</a><a class="menu-item" href="log-statistics.html">日志统计</a><a class="menu-item" href="safety-log-statistics.html">安全日志统计</a></div>
+<div class="menu-group"><div class="menu-group-title">团队管理</div><a class="menu-item" href="department-management.html">部门管理</a><a class="menu-item" href="personnel-management.html">人员管理</a><a class="menu-item" href="permission-settings.html">权限设置</a><a class="menu-item" href="process-management.html">流程管理</a></div>
+<div class="menu-group"><div class="menu-group-title">系统设置</div><a class="menu-item" href="operation-log.html">操作日志</a><a class="menu-item" href="message-center.html">消息中心</a><a class="menu-item" href="work-standard-config.html">工作标准配置</a></div>
+</aside>
+<main class="main">
+<header class="header"><div class="header-left"><h3>建筑详情管理</h3><span class="breadcrumb">项目管理 / 建筑详情管理</span></div><div class="header-right"><div class="user-info"><span class="user-avatar"></span><span class="user-name"></span></div></div></header>
+<div class="bm-content">
+<div class="bm-intro"><div><h1>建筑空间与房间档案</h1><p>按项目、建筑、楼层和房间管理资料，追溯每一处巡检问题。</p></div><label>当前项目<select id="bmProject" aria-label="当前项目"><option value="">请选择项目</option></select></label></div>
+<p id="bmError" class="bm-error" role="alert"></p>
+<div id="bmStats" class="bm-stats"></div>
+<div class="bm-layout">
+<section class="bm-tree-panel"><div class="bm-section-head"><h2>空间结构</h2><button id="bmRefresh" type="button">刷新</button></div><form id="bmSearchForm" class="bm-search"><input id="bmSearch" placeholder="搜索建筑 / 楼层 / 房号" aria-label="搜索空间"><button>搜索</button></form><button id="bmRoot" class="bm-root" type="button">项目全部空间</button><div id="bmTree" class="bm-tree"><p class="bm-empty">请先选择项目</p></div></section>
+<section class="bm-detail"><div class="bm-detail-head"><div><span id="bmKind" class="bm-kicker">项目空间</span><h2 id="bmTitle">请选择项目</h2><p id="bmPath" class="bm-muted"></p></div><div id="bmActions" class="bm-actions"></div></div>
+<nav class="bm-tabs" aria-label="空间详情"><button type="button" data-tab="info" class="active">基本信息</button><button type="button" data-tab="documents">资料库</button><button type="button" data-tab="problems">巡检问题</button></nav>
+<div id="bmTabContent" class="bm-tab-content"><p class="bm-empty">选择项目后开始管理建筑、楼层和房间。</p></div>
+</section>
+</div>
+</div>
+</main>
+<script src="assets/space-picker.js"></script><script src="assets/building-management.js"></script>
+</body>
+</html>

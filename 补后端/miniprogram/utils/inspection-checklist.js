@@ -1,40 +1,75 @@
-/* PC 与小程序共用的巡视检查明细模型；不读取模板或改变原巡视正文。 */
+/* PC 与小程序共用的巡视检查明细模型；v2 将关联位置移到检查项，读取时兼容合并旧问题位置。 */
 (function (root) {
   'use strict';
   const results = { unchecked: '未检查', compliant: '符合', noncompliant: '不符合' };
   const types = ['质量问题', '安全问题', '人员问题', '工艺问题', '环保问题', '程序问题', '其他问题'];
   const clone = value => JSON.parse(JSON.stringify(value));
   const id = () => 'ci-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + '-' + Math.random().toString(36).slice(2);
-  const empty = () => ({ version: 1, items: [] });
-  const newItem = () => ({ id: id(), content: '', result: 'unchecked', photos: [], problems: [] });
+  const empty = () => ({ version: 2, items: [] });
+  const newItem = () => ({ id: id(), content: '', result: 'unchecked', photos: [], spaceIds: [], spaceSnapshots: [], problems: [] });
   const newProblem = () => ({ id: id(), description: '', attachments: [] });
+  const locationIds = p => Array.from(new Set(p.spaceIds || [])).sort((a, b) => a - b);
+  const locationText = p => locationIds(p).map(id => ((p.spaceSnapshots || []).find(s => s.spaceId === id) || {}).path || ('位置 #' + id)).join('；') || '未关联位置';
+  const hasLocations = raw => parse(raw).items.some(i => locationIds(i).length);
+  function clearLocations(raw) { const data = parse(raw); data.items.forEach(i => { i.spaceIds = []; i.spaceSnapshots = []; }); return stringify(data); }
   function parse(raw) {
     if (raw == null || raw === '') return empty();
     if (typeof raw === 'string' && raw.length > 60000) throw new Error('检查明细不能超过 60000 字符，请保留原始草稿');
     let data;
     try { data = typeof raw === 'string' ? JSON.parse(raw) : clone(raw); } catch (e) { throw new Error('检查明细无法解析，请保留原始草稿'); }
     validate(data, false);
-    return data;
+    return upgrade(data);
+  }
+  // v1 兼容：问题位置去重合并到所属检查项，同位置按原问题顺序保留首个有效路径；检查项显式值优先。
+  function upgrade(data) {
+    return { version: 2, items: data.items.map(i => {
+      const item = clone(i);
+      const explicit = Object.prototype.hasOwnProperty.call(i, 'spaceIds');
+      const merged = new Map();
+      item.problems = (i.problems || []).map(p => {
+        if (!explicit) locationIds(p).forEach(sid => { if (!merged.has(sid)) merged.set(sid, (p.spaceSnapshots || []).find(s => s.spaceId === sid) || null); });
+        const q = clone(p); delete q.spaceIds; delete q.spaceSnapshots; return q;
+      });
+      if (explicit) {
+        item.spaceIds = locationIds(i);
+        const seen = new Set();
+        item.spaceSnapshots = (i.spaceSnapshots || []).filter(s => { if (!item.spaceIds.includes(s.spaceId) || seen.has(s.spaceId)) return false; seen.add(s.spaceId); return true; });
+      } else {
+        item.spaceIds = Array.from(merged.keys()).sort((a, b) => a - b);
+        item.spaceSnapshots = item.spaceIds.map(sid => merged.get(sid)).filter(Boolean);
+      }
+      // 有问题即不符合；删除最后一个问题不自动改判，保留原结果由用户重选
+      if (item.problems.length) item.result = 'noncompliant';
+      return item;
+    }) };
   }
   function validate(data, submit) {
-    if (!data || data.version !== 1 || !Array.isArray(data.items) || data.items.length > 100) throw new Error('检查明细格式或版本无效，最多 100 项');
+    if (!data || (data.version !== 1 && data.version !== 2) || !Array.isArray(data.items) || data.items.length > 100) throw new Error('检查明细格式或版本无效，最多 100 项');
     const ids = new Set(), problemIds = new Set(); let problems = 0, files = 0;
     const unique = (value, set) => { if (!value || typeof value.id !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(value.id) || set.has(value.id)) throw new Error('检查项或问题 ID 无效或重复'); set.add(value.id); };
     const text = (obj, fields) => fields.forEach(k => { if (Object.prototype.hasOwnProperty.call(obj, k) && (typeof obj[k] !== 'string' || obj[k].length > 10000)) throw new Error('检查明细文本最多 10000 字符'); });
+    const locations = (obj, max, label) => {
+      if (Object.prototype.hasOwnProperty.call(obj, 'spaceIds') && (!Array.isArray(obj.spaceIds) || obj.spaceIds.length > max || obj.spaceIds.some(id => !Number.isSafeInteger(id) || id <= 0))) throw new Error(label + '位置 ID 无效或超过 ' + max + ' 个');
+      if (obj.spaceSnapshots != null && (!Array.isArray(obj.spaceSnapshots) || obj.spaceSnapshots.length > max || obj.spaceSnapshots.some(s => !s || !Number.isSafeInteger(s.spaceId) || s.spaceId <= 0 || typeof s.path !== 'string' || s.path.length > 1000))) throw new Error(label + '位置快照无效');
+    };
     data.items.forEach((item, n) => {
       unique(item, ids); text(item, ['category', 'content', 'method', 'standard']);
       if (!Object.prototype.hasOwnProperty.call(results, item.result) || !Array.isArray(item.problems) || item.problems.length > 20) throw new Error('检查结果或问题列表无效，每项最多 20 个问题');
+      // 检查项位置选填；历史合并可能超过 50，读取上限放宽，新增仍由编辑器限制 50
+      locations(item, 1000, '检查项');
       // 检查项现场照片：旧记录无此字段时视为空，不作强制要求
       const itemPhotos = item.photos == null ? [] : item.photos;
       if (!Array.isArray(itemPhotos) || itemPhotos.length > 10) throw new Error('检查项照片列表无效，每项最多 10 张');
       text(itemPhotos, ['name']); itemPhotos.forEach(f => { if (!f || typeof f.url !== 'string' || !f.url.trim() || Object.prototype.hasOwnProperty.call(f, 'size') && (!Number.isSafeInteger(f.size) || f.size < 0)) throw new Error('检查项照片尚未上传或格式无效'); });
       files += itemPhotos.length;
       if (submit && !(item.content || '').trim()) throw new Error('请填写第 ' + (n + 1) + ' 项检查内容');
-      if (submit && item.result === 'unchecked') throw new Error('请选择第 ' + (n + 1) + ' 项的检查结果');
+      // 未检查允许保存和提交；有问题时 upgrade 已归一为不符合
       item.problems.forEach(p => {
         unique(p, problemIds); text(p, ['name', 'type', 'description']);
         // 问题名称与类型已下线：仅保留说明；历史数据的类型仍校验，缺失时视为兼容
         if (p.type != null && !types.includes(p.type)) throw new Error('问题类型无效');
+        // v1 历史问题级位置仍兼容校验，读取后合并到检查项
+        locations(p, 50, '问题');
         if (!Array.isArray(p.attachments)) throw new Error('问题附件列表无效');
         p.attachments.forEach(f => { if (!f || typeof f.url !== 'string' || !f.url.trim() || Object.prototype.hasOwnProperty.call(f, 'size') && (!Number.isSafeInteger(f.size) || f.size < 0)) throw new Error('问题附件尚未上传或格式无效'); text(f, ['name']); });
         problems++; files += p.attachments.length;
@@ -50,24 +85,52 @@
     data.items.forEach(i => { s[i.result]++; s.problems += i.problems.length; }); return s;
   }
   function summary(raw) {
-    try { const s = stats(raw); return s.total ? '检查项 ' + s.total + ' · 未检查 ' + s.unchecked + ' · 符合 ' + s.compliant + ' · 不符合 ' + s.noncompliant + ' · 问题 ' + s.problems : '未录入检查项'; }
-    catch (e) { return e.message; }
+    try { const s = stats(raw); return s.total ? '检查项 ' + s.total + ' · 未检查 ' + s.unchecked + ' · 符合 ' + s.compliant + ' · 不符合 ' + s.noncompliant + ' · 问题 ' + s.problems : '未录入检查项';
+    } catch (e) { return e.message; }
   }
   function writable(raw) {
-    return { version: 1, items: parse(raw).items.map(i => ({
+    return { version: 2, items: parse(raw).items.map(i => ({
       id: i.id, content: i.content || '', result: i.result,
       photos: (i.photos || []).map(f => {
         const value = { url: f.url, name: f.name || '' }; if (f.size != null) value.size = f.size; return value;
       }),
+      spaceIds: locationIds(i),
       problems: i.problems.map(p => ({ id: p.id, description: p.description || '', attachments: p.attachments.map(f => {
         const value = { url: f.url, name: f.name || '' }; if (f.size != null) value.size = f.size; return value;
       }) }))
     })) };
   }
+  // 创建副本只清除发现人等服务器身份；位置路径保留用于离线回显，保存时由服务端复核。
+  function copyForDraft(raw) {
+    const original = parse(raw), data = writable(original);
+    const snapshots = new Map(original.items.map(i => [i.id, i.spaceSnapshots || []]));
+    data.items.forEach(i => { i.spaceSnapshots = (snapshots.get(i.id) || []).filter(s => i.spaceIds.includes(s.spaceId)); });
+    return data;
+  }
+  // 请求正文中显式给出位置（检查项级或旧问题级）的检查项 ID；缺省项由服务器旧值回填。
+  function specifiesLocations(raw) {
+    const set = new Set();
+    if (raw == null || raw === '') return set;
+    const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    (Array.isArray(data.items) ? data.items : []).forEach(i => {
+      if (Object.prototype.hasOwnProperty.call(i, 'spaceIds') || (i.problems || []).some(p => Object.prototype.hasOwnProperty.call(p, 'spaceIds'))) set.add(i.id);
+    });
+    return set;
+  }
   function mergeFoundBy(raw, remote) {
     const data = parse(raw), saved = parse(remote);
     const found = new Map(); saved.items.forEach(i => i.problems.forEach(p => found.set(p.id, p)));
-    data.items.forEach(i => i.problems.forEach(p => { const value = found.get(p.id); if (value && value.foundById != null) { p.foundById = value.foundById; p.foundByName = value.foundByName; } }));
+    const savedItems = new Map(saved.items.map(i => [i.id, i])), explicit = specifiesLocations(raw);
+    data.items.forEach(i => {
+      const value = savedItems.get(i.id);
+      // 本机显式位置（含清空）优先，服务器回包不得恢复已移除位置；缺省项才回填
+      if (value && !explicit.has(i.id)) i.spaceIds = locationIds(value);
+      i.spaceSnapshots = locationIds(i).map(sid => ((value || {}).spaceSnapshots || []).find(s => s.spaceId === sid) || (i.spaceSnapshots || []).find(s => s.spaceId === sid) || { spaceId: sid, path: '位置 #' + sid });
+      i.problems.forEach(p => {
+        const f = found.get(p.id);
+        if (f && f.foundById != null) { p.foundById = f.foundById; p.foundByName = f.foundByName; }
+      });
+    });
     return stringify(data);
   }
   function normalizeTime(value) {
@@ -96,7 +159,12 @@
   }
   function sameBody(kind, remote, body) {
     return Object.keys(body).every(k => {
-      if (kind === 'daily-inspections' && k === 'checklist') return JSON.stringify(writable(remote[k])) === JSON.stringify(writable(body[k]));
+      if (kind === 'daily-inspections' && k === 'checklist') {
+        const requested = parse(body[k]), saved = parse(remote[k]);
+        const explicit = specifiesLocations(body[k]), byId = new Map(saved.items.map(i => [i.id, i]));
+        requested.items.forEach(i => { if (!explicit.has(i.id)) i.spaceIds = locationIds(byId.get(i.id) || {}); });
+        return JSON.stringify(writable(saved)) === JSON.stringify(writable(requested));
+      }
       if (kind === 'daily-inspections' && ['startTime', 'endTime'].includes(k)) return normalizeTime(remote[k]) === normalizeTime(body[k]);
       return JSON.stringify(remote[k] == null ? null : remote[k]) === JSON.stringify(body[k] == null ? null : body[k]);
     });
@@ -126,10 +194,11 @@
   function format(raw) {
     return parse(raw).items.map((i, n) => [
       (n + 1) + '. ' + (i.content || '未填写检查内容'), '结果：' + results[i.result],
+      '关联位置：' + locationText(i), '问题数量：' + i.problems.length,
       ...((i.photos || []).length ? ['照片：' + i.photos.map(f => f.name || '检查项照片').join('、')] : []),
       ...i.problems.map((p, m) => '问题 ' + (m + 1) + '：' + (p.description || p.name || '未填写问题说明') + '\n发现人：' + (p.foundByName || '未同步') + '\n附件：' + (p.attachments.map(f => f.name || '文件').join('、') || '无'))
     ].join('\n')).join('\n\n') || '未录入检查项';
   }
-  const value = { results, types, clone, id, empty, newItem, newProblem, parse, validate, stringify, stats, summary, writable, mergeFoundBy, pack, sameBody, mediaProblem, withMedia, format };
+  const value = { results, types, clone, id, empty, newItem, newProblem, locationIds, locationText, hasLocations, clearLocations, parse, validate, stringify, stats, summary, writable, copyForDraft, mergeFoundBy, pack, sameBody, mediaProblem, withMedia, format };
   if (typeof module !== 'undefined') module.exports = value; else root.InspectionChecklist = value;
 })(typeof window !== 'undefined' ? window : this);

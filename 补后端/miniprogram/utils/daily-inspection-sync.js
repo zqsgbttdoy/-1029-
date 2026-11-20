@@ -30,7 +30,8 @@
       work.push('检查项：');
       checklist.items.forEach((item, index) => {
         work.push((index + 1) + '. ' + (clean(item.content) || '未填写检查内容'));
-        work.push('检查结果：' + (C.results[item.result] || item.result));
+        work.push('检查结果：' + (C.results[item.result] || item.result) + '；问题数量：' + item.problems.length);
+        work.push('关联位置：' + C.locationText(item));
       });
     }
     const issues = [];
@@ -39,6 +40,8 @@
       if (item.result !== 'noncompliant' && !item.problems.length) return;
       const lines = ['检查项 ' + (index + 1) + '：' + (clean(item.content) || '未填写检查内容')];
       if (item.result === 'noncompliant') lines.push('检查结果：不符合');
+      lines.push('关联位置：' + C.locationText(item));
+      lines.push('问题数量：' + item.problems.length);
       item.problems.forEach(problem => {
         const text = clean(problem.description) || clean(problem.name) || '未填写问题说明';
         lines.push('问题说明：' + text);

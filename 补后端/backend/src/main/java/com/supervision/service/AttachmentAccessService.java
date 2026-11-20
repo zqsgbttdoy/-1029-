@@ -193,6 +193,8 @@ public class AttachmentAccessService {
                         || record instanceof DailyInspection daily && checklistReferences(daily.getChecklist(), url))) return;
             }
         }
+        if (em.createQuery("select count(d) from SpaceDocument d where d.projectId in :ids and d.status='active' and d.filePath=:url", Long.class)
+                .setParameter("ids", ids).setParameter("url", url).getSingleResult() > 0) return;
         for (ProjectDocument document : em.createQuery("select d from ProjectDocument d where d.projectId in :ids", ProjectDocument.class)
                 .setParameter("ids", ids).getResultList()) {
             try { if (url.equals(normalize(document.getFilePath()))) return; } catch (BusinessException ignored) { }
