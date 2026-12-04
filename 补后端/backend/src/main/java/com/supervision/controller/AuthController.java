@@ -16,6 +16,12 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
+    private final com.supervision.service.PagePermissionService pagePermissions;
+
+    @GetMapping("/permissions")
+    public ApiResponse<java.util.Set<String>> permissions() {
+        return ApiResponse.success(pagePermissions.codes());
+    }
 
     @PostMapping("/login")
     public ApiResponse<Map<String, Object>> login(@Valid @RequestBody LoginDTO dto) {

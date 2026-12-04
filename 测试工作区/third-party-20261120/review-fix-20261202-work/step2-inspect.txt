@@ -1,0 +1,27 @@
+===== P143 (raw 527 chars) =====
+<w:p><w:pPr><w:pBdr><w:left w:val="single" w:color="F5A623" w:sz="18"/></w:pBdr><w:shd w:fill="FFF8E1" w:val="clear"/><w:spacing w:after="60"/><w:ind w:left="120"/></w:pPr><w:r><w:rPr><w:color w:val="5A4A00"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:rFonts w:ascii="微软雅黑" w:cs="微软雅黑" w:eastAsia="微软雅黑" w:hAnsi="微软雅黑"/></w:rPr><w:t>ℹ️ 说明：`schema.sql` 已包含系统全部 30 张表（含现场记录工作流所需的列，以及建筑详情管理的 4 张空间表）。 resources 目录下另有 `schema-field-workflow.sql` 与 `schema-project-spaces.sql`，那是给"老库升级"用的迁移脚本，全新安装不需要执行它们（见下方"老库升级"）。</w:t></w:r></w:p>
+===== P147 (raw 244 chars) =====
+<w:p><w:pPr><w:spacing w:after="80"/></w:pPr><w:r><w:rPr><w:sz w:val="21"/><w:szCs w:val="21"/><w:rFonts w:ascii="微软雅黑" w:cs="微软雅黑" w:eastAsia="微软雅黑" w:hAnsi="微软雅黑"/></w:rPr><w:t>📷 `[截图占位：SHOW TABLES 列出 30 行、sys_user 中文正常显示]`</w:t></w:r></w:p>
+===== P148 (raw 263 chars) =====
+<w:p><w:pPr><w:spacing w:after="80"/></w:pPr><w:r><w:rPr><w:sz w:val="21"/><w:szCs w:val="21"/><w:rFonts w:ascii="微软雅黑" w:cs="微软雅黑" w:eastAsia="微软雅黑" w:hAnsi="微软雅黑"/></w:rPr><w:t>✅ 成功判据：`SHOW TABLES` 列出 30 张表；`sys_user` 能看到 admin、王总监等种子用户且中文不乱码。</w:t></w:r></w:p>
+===== P151 (raw 443 chars) =====
+<w:p><w:pPr><w:pBdr><w:left w:val="single" w:color="F5A623" w:sz="18"/></w:pBdr><w:shd w:fill="FFF8E1" w:val="clear"/><w:spacing w:after="60"/><w:ind w:left="120"/></w:pPr><w:r><w:rPr><w:color w:val="5A4A00"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:rFonts w:ascii="微软雅黑" w:cs="微软雅黑" w:eastAsia="微软雅黑" w:hAnsi="微软雅黑"/></w:rPr><w:t>老库升级（全新安装跳过本段）：若这台电脑已跑过旧版系统、库里已有真实数据，不要重跑 `schema.sql`；停止服务后由数据库管理员依次执行（输入 root 密码；已执行过的脚本跳过）：</w:t></w:r></w:p>
+===== P152 (raw 360 chars) =====
+<w:p><w:pPr><w:shd w:fill="F2F4F7" w:val="clear"/><w:spacing w:after="0" w:before="0"/></w:pPr><w:r><w:rPr><w:sz w:val="19"/><w:szCs w:val="19"/><w:rFonts w:ascii="Consolas" w:cs="Consolas" w:eastAsia="Consolas" w:hAnsi="Consolas"/></w:rPr><w:t>SOURCE E:/希地工作/trae 文件保存/完整版-监理 - qoder/补后端/backend/src/main/resources/schema-field-workflow.sql;</w:t></w:r></w:p>
+===== P153 (raw 360 chars) =====
+<w:p><w:pPr><w:shd w:fill="F2F4F7" w:val="clear"/><w:spacing w:after="0" w:before="0"/></w:pPr><w:r><w:rPr><w:sz w:val="19"/><w:szCs w:val="19"/><w:rFonts w:ascii="Consolas" w:cs="Consolas" w:eastAsia="Consolas" w:hAnsi="Consolas"/></w:rPr><w:t>SOURCE E:/希地工作/trae 文件保存/完整版-监理 - qoder/补后端/backend/src/main/resources/schema-project-spaces.sql;</w:t></w:r></w:p>
+===== P154 (raw 568 chars) =====
+<w:p><w:pPr><w:pBdr><w:left w:val="single" w:color="F5A623" w:sz="18"/></w:pBdr><w:shd w:fill="FFF8E1" w:val="clear"/><w:spacing w:after="60"/><w:ind w:left="120"/></w:pPr><w:r><w:rPr><w:color w:val="5A4A00"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:rFonts w:ascii="微软雅黑" w:cs="微软雅黑" w:eastAsia="微软雅黑" w:hAnsi="微软雅黑"/></w:rPr><w:t>`schema-project-spaces.sql` 为建筑详情管理新增 4 张空间表（`biz_project_space`、`biz_space_document`、`biz_space_document_location`、`biz_inspection_problem_location`），不改动已有业务表数据。升级后重启服务；若启动报 `Schema-validation: missing table`，说明有脚本漏执行。</w:t></w:r></w:p>
+===== P219 (raw 363 chars) =====
+<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr><w:spacing w:after="40"/></w:pPr><w:r><w:rPr><w:sz w:val="21"/><w:szCs w:val="21"/><w:rFonts w:ascii="微软雅黑" w:cs="微软雅黑" w:eastAsia="微软雅黑" w:hAnsi="微软雅黑"/></w:rPr><w:t>数据库：全新安装第 3 步的 30 张表已含 4 张空间表；老库按第 3 步"老库升级"执行 `schema-project-spaces.sql`。</w:t></w:r></w:p>
+===== P254 (raw 450 chars) =====
+</w:tc><w:tc><w:tcPr><w:tcMar><w:top w:type="dxa" w:w="50"/><w:left w:type="dxa" w:w="90"/><w:bottom w:type="dxa" w:w="50"/><w:right w:type="dxa" w:w="90"/></w:tcMar><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:after="0"/><w:jc w:val="left"/></w:pPr><w:r><w:rPr><w:sz w:val="19"/><w:szCs w:val="19"/><w:rFonts w:ascii="微软雅黑" w:cs="微软雅黑" w:eastAsia="微软雅黑" w:hAnsi="微软雅黑"/></w:rPr><w:t>第 3 步 SQL 没导完（不足 30 张表），或老库漏跑升级脚本</w:t></w:r></w:p>
+===== P255 (raw 466 chars) =====
+</w:tc><w:tc><w:tcPr><w:tcMar><w:top w:type="dxa" w:w="50"/><w:left w:type="dxa" w:w="90"/><w:bottom w:type="dxa" w:w="50"/><w:right w:type="dxa" w:w="90"/></w:tcMar><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:after="0"/><w:jc w:val="left"/></w:pPr><w:r><w:rPr><w:sz w:val="19"/><w:szCs w:val="19"/><w:rFonts w:ascii="微软雅黑" w:cs="微软雅黑" w:eastAsia="微软雅黑" w:hAnsi="微软雅黑"/></w:rPr><w:t>回到第 3 步补齐 SOURCE；老库补跑 `schema-project-spaces.sql`</w:t></w:r></w:p>
+===== 权限数/冒烟/安责险 扫描 =====
+[P34] 餐厅的"后厨 / 前厅"
+[P134] CREATE DATABASE IF NOT EXISTS supervision_db DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+[P179] 自定初始重置密码（≥8位、含字母数字、禁止 123456）
+[P208] ⚠️ 不做这三步 = 任何知道地址的人都能用默认密码 `admin/123456` 登录系统。这是最常见的翻车点。
+[P209] 1. 改密码：用 `admin / 123456` 登录后，立刻点右上角「修改密码」，改成强密码（≥8 位，字母+数字+符号）。
+[P234] 答案

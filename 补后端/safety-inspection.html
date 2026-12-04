@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>建筑现场管理系统 - 安责险巡检</title>
+    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/responsive.css">
+    <link rel="stylesheet" href="assets/safety-inspection.css">
+    <script src="assets/app.js"></script>
+</head>
+<body>
+    <div class="sidebar" id="sidebarMenu">
+        <div class="sidebar-logo"><h2>建筑现场管理系统</h2></div>
+        <div class="menu-group"><a class="menu-item" href="index.html"><span class="icon">📊</span> 仪表盘</a></div>
+        <div class="menu-group"><div class="menu-group-title">项目管理</div><a class="menu-item" href="project-ledger.html"><span class="icon">📁</span> 项目台账</a><a class="menu-item" href="building-management.html"><span class="icon">▥</span> 建筑详情管理</a></div>
+        <div class="menu-group" data-permission="page:safety-inspection" hidden style="display:none"><div class="menu-group-title">安责险</div><a class="menu-item active" href="safety-inspection.html"><span class="icon">🛡️</span> 安责险巡检</a></div>
+        <div class="menu-group"><div class="menu-group-title">监理现场工作</div><a class="menu-item" href="daily-inspection.html"><span class="icon">🔍</span> 日常巡检</a><a class="menu-item" href="sideline-inspection.html"><span class="icon">👁️</span> 旁站</a><a class="menu-item" href="supervision-notice.html"><span class="icon">📋</span> 监理通知单</a><a class="menu-item" href="work-contact.html"><span class="icon">✉️</span> 工作联系单</a><a class="menu-item" href="supervision-diary.html"><span class="icon">📝</span> 监理日记</a><a class="menu-item" href="supervision-log.html"><span class="icon">📄</span> 监理日志</a><a class="menu-item" href="safety-log.html"><span class="icon">🛡️</span> 监理安全日志</a><a class="menu-item" href="meeting-minutes.html"><span class="icon">📅</span> 会议纪要</a><a class="menu-item" href="supervision-monthly-report.html"><span class="icon">📊</span> 监理月报</a></div>
+        <div class="menu-group"><div class="menu-group-title">项目资料</div><a class="menu-item" href="sub-item-database.html"><span class="icon">🗄️</span> 工程资料目录设置</a><a class="menu-item" href="project-data-upload.html"><span class="icon">📤</span> 工程资料上传</a></div>
+        <div class="menu-group"><div class="menu-group-title">数据统计</div><a class="menu-item" href="diary-statistics.html"><span class="icon">📈</span> 日记统计</a><a class="menu-item" href="diary-report.html"><span class="icon">📑</span> 日记报表</a><a class="menu-item" href="log-statistics.html"><span class="icon">📊</span> 日志统计</a><a class="menu-item" href="safety-log-statistics.html"><span class="icon">🛡️</span> 安全日志统计</a><a class="menu-item" href="inspection-problem-statistics.html" data-permission="page:inspection-problem-statistics" hidden style="display:none"><span class="icon">📉</span> 日常巡检问题分析</a></div>
+        <div class="menu-group"><div class="menu-group-title">团队管理</div><a class="menu-item" href="department-management.html"><span class="icon">🏢</span> 部门管理</a><a class="menu-item" href="personnel-management.html"><span class="icon">👥</span> 人员管理</a><a class="menu-item" href="permission-settings.html"><span class="icon">🔐</span> 权限设置</a><a class="menu-item" href="process-management.html"><span class="icon">🔄</span> 流程管理</a></div>
+        <div class="menu-group"><div class="menu-group-title">系统设置</div><a class="menu-item" href="operation-log.html"><span class="icon">📜</span> 操作日志</a><a class="menu-item" href="message-center.html"><span class="icon">🔔</span> 消息中心</a><a class="menu-item" href="work-standard-config.html"><span class="icon">⚙️</span> 工作标准配置</a></div>
+    </div>
+    <main class="main">
+        <header class="header"><div class="header-left"><h3>安责险巡检</h3><span class="breadcrumb"><a href="index.html">首页</a> / 安责险 / 安责险巡检</span></div><div class="header-right"><div class="user-info"><div class="user-avatar"></div><span class="user-name"></span></div></div></header>
+        <div class="content">
+            <div id="homeView">
+                <div class="hero"><div><h1>安责险巡检</h1><p>仅使用安责险类别项目 · 依据所附检查清单逐项判定</p></div><button id="newInspection" class="btn btn-primary" type="button">＋ 新建巡检</button></div>
+                <div class="notice">项目选择器仅显示“安责险”类别项目；监理项目请在对应监理功能页面使用。带 <span class="required">*</span> 为必填；发现隐患时可补充现场说明，全部作答后提交保存。</div>
+                <h2 style="font-size:16px;color:#1E3A5F">选择巡检分类</h2>
+                <div id="categoryList" class="categories"></div>
+                <section class="panel">
+                    <div class="hero" style="margin-bottom:16px"><div><h2 style="margin-bottom:4px">巡检记录</h2><div id="recordCount" class="muted">正在加载…</div></div></div>
+                    <form id="recordFilters" class="filter-bar">
+                        <label>安责险项目<select id="filterProject"><option value="">全部安责险项目</option></select></label>
+                        <label>巡检分类<select id="filterCategory"><option value="">全部分类</option></select></label>
+                        <label class="grow">关键词<input id="filterKeyword" maxlength="100" placeholder="巡检名称、地点或巡检人"></label>
+                        <label class="check-label"><input id="filterMine" type="checkbox">仅看我的</label>
+                        <button class="btn btn-primary" type="submit">查询</button>
+                        <button id="resetFilters" class="btn" type="button">重置</button>
+                    </form>
+                    <div class="table-scroll" style="margin-top:16px">
+                        <table><thead><tr><th>巡检名称</th><th>安责险项目</th><th>分类</th><th>巡检时间</th><th>地点</th><th>巡检人</th><th>检查结果</th><th>创建人</th><th>操作</th></tr></thead><tbody id="recordRows"></tbody></table>
+                    </div>
+                    <div class="pager"><span id="pageSummary" class="muted"></span><label>每页 <select id="pageSize"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select> 条</label><button id="prevPage" class="btn" type="button">上一页</button><button id="nextPage" class="btn" type="button">下一页</button></div>
+                </section>
+            </div>
+            <dialog id="categoryDialog" class="category-dialog" aria-labelledby="categoryDialogTitle">
+                <div class="dialog-head"><h2 id="categoryDialogTitle">选择巡检分类</h2><div class="dialog-actions"><button id="closeCategoryDialog" class="btn" type="button">取消</button></div></div>
+                <div id="categoryChoices" class="categories"></div>
+            </dialog>
+            <div id="formView" hidden>
+                <div class="hero"><div><h1 id="formTitle">新建安责险巡检</h1><p id="formDescription"></p></div><button id="backHome" class="btn" type="button">← 返回分类与记录</button></div>
+                <div id="editNotice" class="notice" hidden>正在修改已提交问卷：可调整全部选项、补填未作答项目、更新说明及隐患照片；基本信息与开始现场照片保持原记录。</div>
+                <section class="panel" id="startEvidencePanel">
+                    <h2>开始检查 <span class="required">*</span></h2>
+                    <div class="notice">开始前须拍摄一张现场照片；GPS 定位为选填，定位失败或无法定位也可正常提交。隐患检查项的照片为选填证明。</div>
+                    <div class="evidence-panel">
+                        <div class="evidence-block"><b>现场照片 <span class="required">*</span></b><div id="startPhotoPreview" class="photo-preview">尚未拍摄</div><div class="evidence-actions"><button id="takeStartPhoto" class="btn btn-primary" type="button">拍摄 / 上传照片</button><button id="removeStartPhoto" class="btn" type="button" hidden>移除</button><input id="startPhotoInput" type="file" accept="image/*" capture="environment" hidden></div><div id="startPhotoStatus" class="muted" aria-live="polite"></div></div>
+                        <div class="evidence-block"><b>GPS 定位 <span class="muted">（选填）</span></b><div id="locationStatus" class="location-status">尚未获取定位，可直接提交</div><div class="evidence-actions"><button id="locateStart" class="btn" type="button">获取当前位置</button></div><div id="locationDetail" class="muted"></div></div>
+                    </div>
+                </section>
+                <section class="panel">
+                    <h2>基本信息</h2>
+                    <form id="inspectionForm" class="form-grid">
+                        <label class="wide">巡检名称 <span class="required">*</span><input id="title" maxlength="100" required placeholder="例如：12月办公楼安责险隐患排查"></label>
+                        <label class="wide">安责险项目 <span class="required">*</span><select id="projectId" required><option value="">请选择安责险项目</option></select></label>
+                        <label>巡检分类 <span class="required">*</span><input id="categoryName" readonly disabled></label>
+                        <label>巡检时间 <span class="required">*</span><input id="inspectionTime" type="datetime-local" required></label>
+                        <label>巡检人 <span class="required">*</span><input id="inspector" maxlength="50" required></label>
+                        <label class="wide">巡检地点<input id="location" maxlength="200" placeholder="选填"></label>
+                        <label class="wide">总体说明<textarea id="remark" maxlength="1000" rows="2" placeholder="选填"></textarea></label>
+                    </form>
+                </section>
+                <section class="panel">
+                    <h2>逐项检查 <span id="questionTotal" class="muted"></span></h2>
+                    <div class="notice">检查项均为选填，可留空后直接提交；未作答的检查项不计入隐患统计。</div>
+                    <div class="question-tools"><input id="questionSearch" maxlength="100" placeholder="搜索检查内容、小类或依据"><select id="questionFilter" aria-label="筛选检查项"><option value="all">全部检查项</option><option value="unanswered">仅看未作答</option><option value="hazard">仅看隐患项</option><option value="na">仅看不适用</option></select><button id="expandAll" class="btn" type="button">展开大类</button><button id="collapseAll" class="btn" type="button">收起大类</button></div>
+                    <div class="muted" id="answerProgress"></div><div class="progress"><span id="progressBar" style="width:0%"></span></div>
+                    <div id="questionList"></div>
+                    <div id="noQuestion" class="empty" hidden>没有符合筛选条件的检查项</div>
+                </section>
+                <div class="submit-bar"><div><b id="submitProgress">已作答 0 / 0</b><div id="submitHint" class="muted">检查项可留空，答案会自动暂存于当前浏览器，提交后可由创建人继续修改问卷。</div></div><div class="submit-actions"><button id="saveDraft" class="btn" type="button">保存暂存</button><button id="cancelForm" class="btn" type="button">取消</button><button id="submitInspection" class="btn btn-primary" type="button">提交巡检</button></div></div>
+            </div>
+        </div>
+    </main>
+    <dialog id="detailDialog" aria-labelledby="detailTitle">
+        <div class="dialog-head"><h2 id="detailTitle">巡检详情</h2><div class="dialog-actions"><button id="exportDetail" class="btn" type="button">导出 Excel</button><button id="generateNotice" class="btn btn-primary" type="button">生成服务告知单</button><button id="shareNotice" class="btn" type="button">微信发送</button><button id="printDetail" class="btn" type="button">打印</button><button id="closeDetail" class="btn" type="button">关闭</button></div></div>
+        <div id="detailBody" class="dialog-body"></div>
+    </dialog>
+    <dialog id="signatureDialog" class="signature-dialog" aria-labelledby="signatureTitle">
+        <div class="signature-head"><div><h2 id="signatureTitle">检查人签字确认</h2><p id="signatureDescription">请核对巡检内容后，在下方空白区域手写签字。</p></div><button id="closeSignature" class="btn" type="button">取消</button></div>
+        <label id="customerNameField" class="customer-name-field" hidden>企业/项目名称 <span class="required">*</span><input id="signatureCustomerName" maxlength="200" placeholder="请填写企业或项目名称"></label>
+        <div class="signature-tip">请在横线区域内签字；支持鼠标、触控笔和手指书写</div>
+        <div class="signature-pad-wrap"><canvas id="signatureCanvas" aria-label="手写签字区域"></canvas><span class="signature-baseline"></span><span class="signature-placeholder">在此处签字</span></div>
+        <div class="signature-actions"><button id="clearSignature" class="btn" type="button">重写</button><span id="signatureStatus" class="muted" aria-live="polite"></span><button id="confirmSignature" class="btn btn-primary" type="button">确认签字</button></div>
+    </dialog>
+    <script src="assets/safety-inspection.js"></script>
+    <script src="assets/safety-inspection-signature.js"></script>
+</body>
+</html>

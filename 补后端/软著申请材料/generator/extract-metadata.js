@@ -235,7 +235,7 @@ function main() {
   const metadata = {
     generatedAt: new Date().toISOString(),
     system: {
-      name: '监理现场管理系统',
+      name: '建筑现场管理系统',
       version: '1.0.0',
       backendPackage: 'com.supervision',
     },

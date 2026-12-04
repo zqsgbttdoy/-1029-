@@ -23,6 +23,9 @@ public class WorkContact extends BaseEntity {
     @Column(name = "contact_date", nullable = false)
     private LocalDate contactDate;
 
+    @Column(name = "deadline_date")
+    private LocalDate deadlineDate;
+
     @Column(name = "author_id")
     private Long authorId;
 

@@ -1,0 +1,56 @@
+{
+  "results": [
+    {
+      "name": "隔离验收项目创建成功",
+      "ok": true,
+      "detail": 3
+    },
+    {
+      "name": "检查人签字页全屏展示",
+      "ok": true,
+      "detail": {
+        "w": 1440,
+        "h": 1000,
+        "vw": 1440,
+        "vh": 1000,
+        "title": "检查人签字确认"
+      }
+    },
+    {
+      "name": "空白签字不能确认",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "提交后详情显示检查人签字",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "签字后可下载 Excel",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "服务告知单生成有效 DOCX",
+      "ok": true,
+      "detail": 31501
+    },
+    {
+      "name": "客户企业名称与签字已保存",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "微信发送调用系统文件分享",
+      "ok": true,
+      "detail": {
+        "files": 1,
+        "name": "安责险签字告知单验收1796182572815-安责险服务告知单.docx",
+        "size": 57727
+      }
+    }
+  ],
+  "errors": [],
+  "error": "Error: 等待超时 移动端签字\n    at Session.waitFor (E:\\希地工作\\trae 文件保存\\完整版-监理 - qoder\\测试工作区\\安责险优化验收-20261202\\browser-check.cjs:26:123)\n    at async main (E:\\希地工作\\trae 文件保存\\完整版-监理 - qoder\\测试工作区\\安责险优化验收-20261202\\browser-check.cjs:91:5)"
+}

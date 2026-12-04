@@ -1,0 +1,294 @@
+{
+  "run": "FCGGJ",
+  "results": [
+    {
+      "name": "未登录访问自动跳转登录页",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "显示4个分类及正确题数",
+      "ok": true,
+      "detail": [
+        {
+          "name": "房屋建筑",
+          "count": "89 个检查项"
+        },
+        {
+          "name": "市政工程",
+          "count": "138 个检查项"
+        },
+        {
+          "name": "装饰装修",
+          "count": "147 个检查项"
+        },
+        {
+          "name": "会展演出",
+          "count": "29 个检查项"
+        }
+      ]
+    },
+    {
+      "name": "仪表盘存在安责险巡检入口",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "会展演出选项使用是/否/不适用",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "保存暂存包含答案和说明",
+      "ok": true,
+      "detail": {
+        "note": "@SUM(A1:A2)",
+        "answer": "no"
+      }
+    },
+    {
+      "name": "重新进入分类可恢复暂存",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "无结果搜索显示空状态",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "收起大类生效",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "展开大类生效",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "缺答时阻止提交并提示数量",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "提交后自动打开详情",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "详情统计为29项且1项隐患",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "标题按纯文本展示不发生HTML注入",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "记录列表展示隐患徽章与创建人",
+      "ok": true,
+      "detail": "=2+2 安责险浏览器验收FCGGJ会展演出2026-12-01 16:17隔离测试地点admin发现 1 项隐患 不适用 27admin查看删除"
+    },
+    {
+      "name": "CSV包含BOM、29项及公式前缀防护",
+      "ok": true,
+      "detail": {
+        "bytes": [
+          239,
+          187,
+          191
+        ],
+        "length": 2217,
+        "lines": 37,
+        "formula": true,
+        "note": true
+      }
+    },
+    {
+      "name": "打印按钮触发打印",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "关键词查询准确命中记录",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "拒绝恢复目标分类后重新进入为空白表单",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "拒绝一个分类暂存不影响另一分类暂存",
+      "ok": true,
+      "detail": [
+        "safety-inspection:draft:1:building"
+      ]
+    },
+    {
+      "name": "API全量提交 building",
+      "ok": true,
+      "detail": {
+        "code": "building",
+        "total": 89,
+        "hazard": 1,
+        "major": 1,
+        "na": 87,
+        "snapshots": 89,
+        "id": 19
+      }
+    },
+    {
+      "name": "API全量提交 municipal",
+      "ok": true,
+      "detail": {
+        "code": "municipal",
+        "total": 138,
+        "hazard": 1,
+        "major": 0,
+        "na": 136,
+        "snapshots": 138,
+        "id": 20
+      }
+    },
+    {
+      "name": "API全量提交 decoration",
+      "ok": true,
+      "detail": {
+        "code": "decoration",
+        "total": 147,
+        "hazard": 1,
+        "major": 0,
+        "na": 145,
+        "snapshots": 147,
+        "id": 21
+      }
+    },
+    {
+      "name": "API全量提交 exhibition",
+      "ok": true,
+      "detail": {
+        "code": "exhibition",
+        "total": 29,
+        "hazard": 1,
+        "major": 0,
+        "na": 27,
+        "snapshots": 29,
+        "id": 22
+      }
+    },
+    {
+      "name": "四个分类合计403项",
+      "ok": true,
+      "detail": [
+        89,
+        138,
+        147,
+        29
+      ]
+    },
+    {
+      "name": "列表删除按钮及确认流程可用",
+      "ok": true,
+      "detail": {
+        "id": 22,
+        "status": 404
+      }
+    },
+    {
+      "name": "验收记录全部清理成功",
+      "ok": true,
+      "detail": [
+        200,
+        200,
+        200,
+        200
+      ]
+    },
+    {
+      "name": "清理后列表不再显示测试记录",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "375px首页无横向溢出",
+      "ok": true,
+      "detail": [
+        375,
+        375
+      ]
+    },
+    {
+      "name": "375px问卷页无横向溢出",
+      "ok": true,
+      "detail": [
+        375,
+        375
+      ]
+    },
+    {
+      "name": "浏览器无未捕获JavaScript错误",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "浏览器无意外资源加载错误",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "runtimeErrors": [],
+  "resourceErrors": [
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:18241/api/safety-inspections/22"
+    }
+  ],
+  "created": [
+    18,
+    19,
+    20,
+    21
+  ],
+  "apiSummary": [
+    {
+      "code": "building",
+      "total": 89,
+      "hazard": 1,
+      "major": 1,
+      "na": 87,
+      "snapshots": 89,
+      "id": 19
+    },
+    {
+      "code": "municipal",
+      "total": 138,
+      "hazard": 1,
+      "major": 0,
+      "na": 136,
+      "snapshots": 138,
+      "id": 20
+    },
+    {
+      "code": "decoration",
+      "total": 147,
+      "hazard": 1,
+      "major": 0,
+      "na": 145,
+      "snapshots": 147,
+      "id": 21
+    },
+    {
+      "code": "exhibition",
+      "total": 29,
+      "hazard": 1,
+      "major": 0,
+      "na": 27,
+      "snapshots": 29,
+      "id": 22
+    }
+  ]
+}

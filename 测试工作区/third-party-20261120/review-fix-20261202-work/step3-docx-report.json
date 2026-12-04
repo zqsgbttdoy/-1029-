@@ -1,0 +1,55 @@
+{
+  "sha256Before": "9c8dce1a2e4d1ca3fc51346be51d52c411d1f8a791cdfc94350dac0035c476d9",
+  "sha256After": "9d2ff4963721a4f9c2d307d7ad8f1ebaeb6426d099f3411a028437b0d0f4f4c5",
+  "bytesBefore": 21174,
+  "bytesAfter": 21326,
+  "entries": 12,
+  "xmlWellFormed": true,
+  "count31": 4,
+  "changes": [
+    {
+      "before": "已包含系统全部 30 张表（含现场记录工作流所需的列，以及建筑详情管理的 4 张空间表）。 resources 目录下另有 `schema-field-workflow.sql` 与 `schema-project-spaces.sql`",
+      "after": "已包含系统全部 31 张表（含现场记录工作流所需的列、建筑详情管理的 4 张空间表与安责险巡检问卷表）。 resources 目录下另有 `schema-field-workflow.sql`、`schema-safety-inspection.sql` 与 `schema-project-spaces.sql`"
+    },
+    {
+      "before": "SHOW TABLES 列出 30 行",
+      "after": "SHOW TABLES 列出 31 行"
+    },
+    {
+      "before": "`SHOW TABLES` 列出 30 张表",
+      "after": "`SHOW TABLES` 列出 31 张表"
+    },
+    {
+      "before": "`schema-project-spaces.sql` 为建筑详情管理新增 4 张空间表",
+      "after": "`schema-field-workflow.sql` 与 `schema-safety-inspection.sql` 均幂等可重复执行；后者单独执行不补 project_id 列（`biz_safety_inspection` 的 project_id 与 `biz_project` 的 category 列由 field-workflow 补齐）。12-01 前的老库没有 `biz_safety_inspection` 表，漏执行 `schema-safety-inspection.sql` 会导致启动失败。`schema-project-spaces.sql` 为建筑详情管理新增 4 张空间表"
+    },
+    {
+      "before": "全新安装第 3 步的 30 张表已含 4 张空间表",
+      "after": "全新安装第 3 步的 31 张表已含 4 张空间表与安责险巡检问卷表"
+    },
+    {
+      "before": "不足 30 张表",
+      "after": "不足 31 张表"
+    },
+    {
+      "before": "老库补跑 `schema-project-spaces.sql`",
+      "after": "老库补跑 `schema-field-workflow.sql`、`schema-safety-inspection.sql` 与 `schema-project-spaces.sql`（均幂等）"
+    },
+    {
+      "before": "（老库升级段仅 field-workflow → project-spaces 两条 SOURCE）",
+      "after": "新增 SOURCE …/schema-safety-inspection.sql;（克隆原段落格式，置于 field-workflow 之后、project-spaces 之前）"
+    }
+  ],
+  "afterParagraphs": {
+    "P143": "ℹ️ 说明：`schema.sql` 已包含系统全部 31 张表（含现场记录工作流所需的列、建筑详情管理的 4 张空间表与安责险巡检问卷表）。 resources 目录下另有 `schema-field-workflow.sql`、`schema-safety-inspection.sql` 与 `schema-project-spaces.sql`，那是给\"老库升级\"用的迁移脚本，全新安装不需要执行它们（见下方\"老库升级\"）。",
+    "P147": "📷 `[截图占位：SHOW TABLES 列出 31 行、sys_user 中文正常显示]`",
+    "P148": "✅ 成功判据：`SHOW TABLES` 列出 31 张表；`sys_user` 能看到 admin、王总监等种子用户且中文不乱码。",
+    "P152": "SOURCE E:/希地工作/trae 文件保存/完整版-监理 - qoder/补后端/backend/src/main/resources/schema-field-workflow.sql;",
+    "P153": "SOURCE E:/希地工作/trae 文件保存/完整版-监理 - qoder/补后端/backend/src/main/resources/schema-safety-inspection.sql;",
+    "P154": "SOURCE E:/希地工作/trae 文件保存/完整版-监理 - qoder/补后端/backend/src/main/resources/schema-project-spaces.sql;",
+    "P155": "`schema-field-workflow.sql` 与 `schema-safety-inspection.sql` 均幂等可重复执行；后者单独执行不补 project_id 列（`biz_safety_inspection` 的 project_id 与 `biz_project` 的 category 列由 field-workflow 补齐）。12-01 前的老库没有 `biz_safety_inspection` 表，漏执行 `schema-safety-inspection.sql` 会导致启动失败。`schema-project-spaces.sql` 为建筑详情管理新增 4 张空间表（`biz_project_space`、`biz_space_document`、`biz_space_document_location`、`biz_inspection_problem_location`），不改动已有业务表数据。升级后重启服务；若启动报 `Schema-validation: missing table`，说明有脚本漏执行。",
+    "P220": "数据库：全新安装第 3 步的 31 张表已含 4 张空间表与安责险巡检问卷表；老库按第 3 步\"老库升级\"执行 `schema-project-spaces.sql`。",
+    "P255": "第 3 步 SQL 没导完（不足 31 张表），或老库漏跑升级脚本",
+    "P256": "回到第 3 步补齐 SOURCE；老库补跑 `schema-field-workflow.sql`、`schema-safety-inspection.sql` 与 `schema-project-spaces.sql`（均幂等）"
+  }
+}

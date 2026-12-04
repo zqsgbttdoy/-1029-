@@ -1,5 +1,5 @@
 /*
- * 监理现场管理系统 - 前端统一基座
+ * 建筑现场管理系统 - 前端统一基座
  * 统一契约：
  *   响应体 ApiResponse { code:200, message, data }
  *   分页体 PageResult  { list, total, pageNum, pageSize }
@@ -18,6 +18,59 @@
     var LOGOUT_PREFIX = 'supervision.logout.';
     var sessionVersion = 0;
     var identityRequest = null;
+    var permissionRequest = null, permissionCodes = null, permissionEpoch = 0;
+    var permissionListeners = [];
+    // 仅接管显式标记的新菜单，旧页面的历史权限行为保持不变。
+    function publishPermissions(state) {
+        document.querySelectorAll('[data-permission]').forEach(function (el) {
+            var allowed = state.status === 'ready' && state.codes.indexOf(el.getAttribute('data-permission')) >= 0;
+            el.hidden = !allowed;
+            el.style.display = allowed ? '' : 'none';
+        });
+        permissionListeners.slice().forEach(function (listener) { listener(state); });
+    }
+    function invalidatePermissions() {
+        permissionEpoch++;
+        permissionRequest = null;
+        permissionCodes = null;
+        publishPermissions({ status: 'pending', codes: [] });
+    }
+    function onPermissionsChanged(listener) {
+        permissionListeners.push(listener);
+        if (permissionCodes) listener({ status: 'ready', codes: permissionCodes.slice() });
+        return function () { permissionListeners = permissionListeners.filter(function (fn) { return fn !== listener; }); };
+    }
+    function loadPermissions() {
+        if (permissionRequest) return permissionRequest;
+        var epoch = permissionEpoch, token = getToken();
+        publishPermissions({ status: 'pending', codes: [] });
+        permissionRequest = apiFetch('/auth/permissions', { silent: true }).then(function (codes) {
+            if (epoch !== permissionEpoch || token !== getToken()) throw { message: '权限响应已失效' };
+            if (!Array.isArray(codes)) throw { message: '权限响应格式无效' };
+            permissionCodes = codes.slice();
+            var retry = document.getElementById('appPermissionRetry');
+            if (retry) retry.remove();
+            publishPermissions({ status: 'ready', codes: codes.slice() });
+            return codes.slice();
+        }).catch(function (error) {
+            if (epoch === permissionEpoch && token === getToken()) {
+                permissionRequest = null;
+                permissionCodes = null;
+                publishPermissions({ status: 'error', codes: [], error: error });
+                var anchor = document.querySelector('[data-permission]');
+                if (anchor && !document.getElementById('appPermissionRetry')) {
+                    var retry = document.createElement('button');
+                    retry.id = 'appPermissionRetry'; retry.type = 'button'; retry.className = 'menu-item';
+                    retry.textContent = '权限读取失败，点击重试';
+                    retry.style.cssText = 'background:none;border:0;width:100%;text-align:left';
+                    retry.onclick = function () { loadPermissions().catch(function () {}); };
+                    anchor.parentNode.insertBefore(retry, anchor.nextSibling);
+                }
+            }
+            throw error;
+        });
+        return permissionRequest;
+    }
     var legacyKeys = ['token', 'userId', 'userName', 'avatar', 'roles', 'permissions', 'userAvatar', 'userSettings'];
     function removeLegacySession() {
         legacyKeys.forEach(function (k) {
@@ -62,6 +115,7 @@
     function clearSession() {
         sessionVersion++;
         identityRequest = null;
+        invalidatePermissions();
         try {
             sessionStorage.removeItem(SESSION_KEY);
             legacyKeys.forEach(function (k) { sessionStorage.removeItem(k); });
@@ -394,12 +448,19 @@
         var plain = /filename\s*=\s*"?([^";]+)"?/i.exec(value);
         return plain ? plain[1].trim() : '';
     }
-    function downloadFile(path, fallbackName) {
+    function downloadFile(path, fallbackName, options) {
+        options = options || {};
+        var version = sessionVersion;
+        function checkDownload() {
+            if (version !== sessionVersion || token !== getToken() || (options.isCurrent && !options.isCurrent()))
+                throw { message: '身份、权限或筛选条件已变化，下载已取消' };
+        }
         var token = getToken();
         var url = (path.indexOf('http') === 0 || path.indexOf('/api') === 0) ? path : (API_PREFIX + path);
         var headers = {};
         if (token) headers['Authorization'] = 'Bearer ' + token;
         return fetch(url, { method: 'GET', headers: headers, cache: 'no-store' }).then(function (resp) {
+            checkDownload();
             if (resp.status === 401) {
                 redirectToLogin();
                 return Promise.reject({ code: 401, message: '未登录或登录已过期' });
@@ -414,6 +475,7 @@
             }
             var name = fileNameFromHeader(resp.headers.get('Content-Disposition')) || fallbackName || '导出文件';
             return resp.blob().then(function (blob) {
+                checkDownload();
                 var objectUrl = URL.createObjectURL(blob);
                 var link = document.createElement('a');
                 link.href = objectUrl;
@@ -738,6 +800,7 @@
 
     function initTopbar() {
         if (!requireAuth()) return Promise.resolve();
+        if (document.querySelector('[data-permission]')) loadPermissions().catch(function () {});
         renderIdentity();
         // 统一的下拉用户菜单；页面自带个人面板时仅补齐缺失菜单项，不重复注入。
         initUserMenu();
@@ -767,9 +830,42 @@
         return identityRequest;
     }
 
+    // 安责险入口由公共脚本兜底，避免业务页刷新后侧栏缺少该菜单；已有入口时不重复插入。
+    // 入口按登录用户实时页面权限显隐（data-permission 交由 publishPermissions 接管），
+    // 默认隐藏：权限未加载/加载失败/无权限账号均看不到入口，与后端守卫同口径。
+    function ensureSafetyInspectionMenu() {
+        var sidebar = document.querySelector('.sidebar');
+        if (!sidebar || sidebar.querySelector('a[href="safety-inspection.html"]')) return;
+        var projectGroup = Array.prototype.slice.call(sidebar.querySelectorAll('.menu-group')).find(function (group) {
+            return !!group.querySelector('a[href="project-ledger.html"]');
+        });
+        if (!projectGroup) return;
+        var group = document.createElement('div');
+        group.className = 'menu-group';
+        group.setAttribute('data-safety-inspection-menu', '');
+        group.setAttribute('data-permission', 'page:safety-inspection');
+        group.hidden = true;
+        group.style.display = 'none';
+        var title = document.createElement('div');
+        title.className = 'menu-group-title';
+        title.textContent = '安责险';
+        var link = document.createElement('a');
+        link.className = 'menu-item' + (/\/safety-inspection\.html$/i.test(location.pathname) ? ' active' : '');
+        link.href = 'safety-inspection.html';
+        var icon = document.createElement('span');
+        icon.className = 'icon';
+        icon.textContent = '🛡️';
+        link.appendChild(icon);
+        link.appendChild(document.createTextNode(' 安责险巡检'));
+        group.appendChild(title);
+        group.appendChild(link);
+        projectGroup.parentNode.insertBefore(group, projectGroup.nextSibling);
+    }
+
     function initSessionPage() {
         if (isLoginPage() || /welcome\.html$/i.test(location.pathname)) return;
         document.querySelectorAll('a[target="_blank"]').forEach(function (a) { a.rel = 'noopener noreferrer'; });
+        ensureSafetyInspectionMenu();
         initTopbar();
     }
     // 在绘制业务页前遮蔽模板用户信息，直链、刷新、浏览器后退均重新校验身份。
@@ -783,14 +879,16 @@
             if (id && event.key === LOGOUT_PREFIX + id && event.newValue) redirectToLogin();
         });
         global.addEventListener('pagehide', function () {
+            invalidatePermissions();
             if (!isLoginPage() && !/welcome\.html$/i.test(location.pathname)) document.documentElement.style.visibility = 'hidden';
         });
         global.addEventListener('pageshow', function (event) {
-            if (event.persisted) { identityRequest = null; initSessionPage(); }
+            if (event.persisted) { identityRequest = null; invalidatePermissions(); initSessionPage(); }
         });
         global.addEventListener('focus', function () {
             if (!isLoginPage() && !/welcome\.html$/i.test(location.pathname)) {
                 identityRequest = null;
+                invalidatePermissions();
                 initSessionPage();
             }
         });
@@ -903,6 +1001,9 @@
         saveSession: saveSession,
         clearSession: clearSession,
         requireAuth: requireAuth,
+        loadPermissions: loadPermissions,
+        onPermissionsChanged: onPermissionsChanged,
+        invalidatePermissions: invalidatePermissions,
         safeReturnTarget: safeReturnTarget,
         loginTarget: loginTarget,
         redirectToLogin: redirectToLogin,

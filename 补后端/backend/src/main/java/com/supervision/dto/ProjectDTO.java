@@ -22,6 +22,9 @@ public class ProjectDTO {
 
     private String address;
     private String type;
+    @Size(max = 20, message = "项目类别不能超过20个字符")
+    @Pattern(regexp = "^(监理|安责险)?$", message = "项目类别必须为监理或安责险")
+    private String category;
     @Pattern(regexp = "planning|active|paused|completed", message = "项目状态必须为筹备中、进行中、已暂停或已完成")
     private String status;
     private LocalDate startDate;

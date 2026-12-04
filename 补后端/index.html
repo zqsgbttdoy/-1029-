@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>监理现场管理系统 - 仪表盘</title>
+    <title>建筑现场管理系统 - 仪表盘</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background: #F0F5FF; color: #1F2937; display: flex; min-height: 100vh; }
@@ -258,7 +258,7 @@
 <body>
     <div class="sidebar">
         <div class="sidebar-logo">
-            <h2>监理现场管理系统</h2>
+            <h2>建筑现场管理系统</h2>
         </div>
         <div class="menu-group">
             <a class="menu-item active" href="index.html">
@@ -270,6 +270,12 @@
             <a class="menu-item" href="project-ledger.html">
                 <span class="icon">📁</span> 项目台账
             </a><a class="menu-item" href="building-management.html"><span class="icon">▥</span> 建筑详情管理</a>
+        </div>
+        <div class="menu-group" data-permission="page:safety-inspection" hidden style="display:none">
+            <div class="menu-group-title">安责险</div>
+            <a class="menu-item" href="safety-inspection.html">
+                <span class="icon">🛡️</span> 安责险巡检
+            </a>
         </div>
         <div class="menu-group">
             <div class="menu-group-title">监理现场工作</div>
@@ -323,7 +329,7 @@
             </a>
             <a class="menu-item" href="safety-log-statistics.html">
                 <span class="icon">🛡️</span> 安全日志统计
-            </a>
+            </a><a class="menu-item" href="inspection-problem-statistics.html" data-permission="page:inspection-problem-statistics" hidden style="display:none"><span class="icon">📉</span> 日常巡检问题分析</a>
         </div>
         <div class="menu-group">
             <div class="menu-group-title">团队管理</div>
@@ -745,7 +751,7 @@
         function loadProjectTabs() {
             if (!window.App) return Promise.resolve();
             return App.apiGetPage('/projects', { pageNum: 1, pageSize: 8 })
-                .then(function (page) { renderProjectTabs(page.list || []); })
+                .then(function (page) { renderProjectTabs((page.list || []).filter(function (p) { return !p.category || p.category === '监理'; })); })
                 .catch(function () { renderProjectTabs([]); });
         }
 

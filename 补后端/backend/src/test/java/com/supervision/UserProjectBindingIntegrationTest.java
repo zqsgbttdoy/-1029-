@@ -309,6 +309,55 @@ class UserProjectBindingIntegrationTest {
     }
 
     @Test
+    @DisplayName("项目类别支持监理/安责险，更新兼容旧客户端并拒绝非法取值")
+    void testProjectCategoryRoundTripAndValidation() throws Exception {
+        for (String category : List.of("监理", "安责险")) {
+            String code = "QA-CREATE-CATEGORY-" + SEQ.incrementAndGet();
+            JsonNode created = postJson(adminToken, "/projects", Map.of("name", "QA项目类别" + category,
+                    "code", code, "buildUnit", "QA建设单位", "category", category), 200);
+            long id = created.path("id").asLong();
+            assertEquals(category, created.path("category").asText());
+            assertEquals(category, db.queryForObject("select category from biz_project where id=?", String.class, id));
+            assertEquals(category, call(adminToken, get("/projects/" + id), 200).path("category").asText());
+            JsonNode list = call(adminToken, get("/projects").param("code", code), 200);
+            assertEquals(category, list.path("list").get(0).path("category").asText());
+        }
+
+        long id = createProject("QA项目类别编辑兼容");
+        JsonNode original = call(adminToken, get("/projects/" + id), 200);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("name", original.path("name").asText());
+        body.put("code", original.path("code").asText());
+        body.put("buildUnit", original.path("buildUnit").asText());
+        body.put("category", "安责险");
+        assertEquals("安责险", putJson(adminToken, "/projects/" + id, body, 200).path("category").asText());
+
+        body.remove("category");
+        assertEquals("安责险", putJson(adminToken, "/projects/" + id, body, 200).path("category").asText(),
+                "旧客户端省略类别时不得清空原值");
+        body.put("category", null);
+        assertEquals("安责险", putJson(adminToken, "/projects/" + id, body, 200).path("category").asText(),
+                "旧客户端显式传 null 时不得清空原值");
+
+        for (String invalid : List.of(" ", "工程", "监理项目")) {
+            body.put("category", invalid);
+            putJson(adminToken, "/projects/" + id, body, 400);
+            assertEquals("安责险", db.queryForObject("select category from biz_project where id=?", String.class, id));
+        }
+        body.put("category", "");
+        JsonNode cleared = putJson(adminToken, "/projects/" + id, body, 200);
+        assertEquals("监理", cleared.path("category").asText(), "清空后旧数据默认按监理兼容");
+        assertNull(db.queryForObject("select category from biz_project where id=?", String.class, id));
+        assertEquals("监理", call(adminToken, get("/projects/" + id), 200).path("category").asText());
+        assertEquals("监理", call(adminToken, get("/projects").param("code", body.get("code").toString()), 200)
+                .path("list").get(0).path("category").asText());
+        String invalidCode = "QA-CREATE-CATEGORY-INVALID-" + SEQ.incrementAndGet();
+        postJson(adminToken, "/projects", Map.of("name", "QA非法项目类别", "code", invalidCode,
+                "buildUnit", "QA建设单位", "category", "其他"), 400);
+        assertEquals(0, db.queryForObject("select count(*) from biz_project where code=?", Integer.class, invalidCode));
+    }
+
+    @Test
     @DisplayName("普通用户读项目绑定接口 -> 403")
     void testBindingsReadableOnlyByAdmin() throws Exception {
         call(normalToken, get("/users/project-map"), 403);

@@ -4,7 +4,7 @@
  *   1. 若 ../软著申请材料.md 不存在（或指定 --rebuild-md），则依据 metadata.json
  *      与 content-config.js 生成 Markdown 源稿；
  *   2. 解析 Markdown 源稿（标题/段落/表格/列表），生成正式 Word 文档
- *      ../监理现场管理系统-软件著作权申请文档.docx，
+ *      ../建筑现场管理系统-软件著作权申请文档.docx，
  *      含封面、五大章节、标题层级样式、表格与页码。
  *
  * 运行：node generate-docx.js [--rebuild-md]
@@ -26,9 +26,9 @@ const GENERATOR_DIR = __dirname;
 const MATERIAL_DIR = path.resolve(GENERATOR_DIR, '..');
 const METADATA_JSON = path.join(GENERATOR_DIR, 'metadata.json');
 const MD_FILE = path.join(MATERIAL_DIR, '软著申请材料.md');
-const DOCX_FILE = path.join(MATERIAL_DIR, '监理现场管理系统-软件著作权申请文档.docx');
+const DOCX_FILE = path.join(MATERIAL_DIR, '建筑现场管理系统-软件著作权申请文档.docx');
 
-const SYSTEM_NAME = '监理现场管理系统';
+const SYSTEM_NAME = '建筑现场管理系统';
 const VERSION = 'V1.0.0';
 const HOLDER = '【请填写公司名称】';
 
@@ -46,9 +46,9 @@ function buildMarkdown(meta) {
 
   push(
     '<!--',
-    '  监理现场管理系统 —— 软件著作权申请文档 Markdown 源稿',
+    '  建筑现场管理系统 —— 软件著作权申请文档 Markdown 源稿',
     '  ================================================================',
-    '  本文件是 Word 文档（监理现场管理系统-软件著作权申请文档.docx）的源稿，',
+    '  本文件是 Word 文档（建筑现场管理系统-软件著作权申请文档.docx）的源稿，',
     '  可直接人工编辑本文件中的任何文字与表格内容。',
     '',
     '  编辑后重新生成 Word 文档：',
@@ -238,7 +238,7 @@ function buildMarkdown(meta) {
       functions: p.title || p.fileName,
       steps: ['进入页面查看数据列表', '按页面提供的按钮进行相应操作'],
     };
-    const shortTitle = (p.title || p.fileName).replace(/^监理现场管理系统\s*-\s*/, '');
+    const shortTitle = (p.title || p.fileName).replace(/^建筑现场管理系统\s*-\s*/, '');
     push('### 5.2.' + (i + 1) + ' ' + shortTitle + '（' + p.fileName + '）', '');
     push('- 进入路径：' + manual.entry);
     push('- 主要功能：' + manual.functions);

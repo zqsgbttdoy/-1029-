@@ -129,11 +129,11 @@
   }
 
   /* ---------------- 编辑器骨架：标题 + 独立滚动正文 + 固定底部操作栏 ---------------- */
-  root.innerHTML = '<div class="fw-toolbar"><label>项目 <select id="fwProject"><option value="">全部获授权项目</option></select></label>'
+  root.innerHTML = '<div class="fw-toolbar"><label>项目 <select id="fwProject"><option value="">全部获授权监理项目</option></select></label>'
     + '<label>状态 <select id="fwStatus" aria-describedby="fwDraftHint">' + (isDaily ? '<option value="">全部</option><option value="draft">草稿</option><option value="recorded">已保存</option>' : '<option value="">全部状态</option>' + Object.keys(statuses).filter(s => s !== 'pending').map(s => '<option value="' + s + '">' + statusText(kind, s) + '</option>').join('')) + '</select></label>'
     + '<label>从 <input id="fwFrom" type="date"></label><label>至 <input id="fwTo" type="date"></label><label>编号 <input id="fwCode"></label>'
     + '<label><input id="fwMine" type="checkbox">仅本人</label><button type="button" id="fwSearch">查询</button><button type="button" id="fwNew">新建</button><button type="button" id="fwExport">' + exportLabel + '</button></div>'
-    + '<p id="fwDraftHint" class="fw-list-hint">选择“草稿”可继续填写本人草稿。本机未同步内容仅在当前浏览器标签页保留，列于筛选结果首页，不计入服务器总数或 CSV；请保存草稿到服务器后再关闭标签页。</p>'
+    + '<p id="fwDraftHint" class="fw-list-hint">仅显示“监理”类别项目，未设置类别的旧项目按监理兼容。选择“草稿”可继续填写本人草稿。本机未同步内容仅在当前浏览器标签页保留，列于筛选结果首页，不计入服务器总数或 CSV；请保存草稿到服务器后再关闭标签页。</p>'
     + '<p id="fieldError" role="alert" class="fw-error"></p><p id="fwSummary"></p><div class="fw-table"><table><thead><tr><th>编号</th><th>项目</th><th>日期</th><th>填写人 ID</th><th>状态</th>' + (isDaily ? '' : '<th>业务版本</th>') + '<th>操作</th></tr></thead><tbody id="fwLocalRows"></tbody><tbody id="fwRows"></tbody></table></div>'
     + '<div class="fw-toolbar"><button type="button" id="fwPrev">上一页</button><span id="fwPage"></span><button type="button" id="fwNext">下一页</button></div>'
     + '<div id="fwEditor" class="fw-editor" hidden>'
@@ -1512,8 +1512,14 @@
     if (App.getToken() && (dirty || pendingUploads.length || hasLocal || checklistView && checklistView.hasUnsaved())) { event.preventDefault(); event.returnValue = ''; }
   });
   run(async () => {
-    let n = 1;
-    while (true) { const data = await App.apiGetPage('/projects', { pageNum: n++, pageSize: 100 }); projects.push(...data.list); if (projects.length >= data.total || !data.list.length) break; }
+    let n = 1, fetched = 0;
+    while (true) {
+      const data = await App.apiGetPage('/projects', { pageNum: n++, pageSize: 100 });
+      const rows = data.list || [];
+      fetched += rows.length;
+      projects.push(...rows.filter(p => !p.category || p.category === '监理'));
+      if (!rows.length || fetched >= data.total) break;
+    }
     $('fwProject').insertAdjacentHTML('beforeend', options(projects));
     if (hasTemplate) root.querySelector('thead th:nth-child(4)').textContent = AUTHOR_LABEL;
     await load();

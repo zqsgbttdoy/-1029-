@@ -14,7 +14,7 @@
     <groupId>com.supervision</groupId>
     <artifactId>supervision-site-management</artifactId>
     <version>1.0.0</version>
-    <name>监理现场管理系统</name>
+    <name>建筑现场管理系统</name>
     <description>Supervision Site Management System</description>
 
     <properties>
@@ -101,6 +101,12 @@
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-lang3</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>5.2.5</version>
         </dependency>
 
         <dependency>

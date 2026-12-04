@@ -18,6 +18,8 @@ public class WorkContactDTO {
     @NotNull(message = "联系日期不能为空")
     private LocalDate contactDate;
 
+    private LocalDate deadlineDate;
+
     private Long authorId;
 
     @NotBlank(message = "标题不能为空")

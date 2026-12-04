@@ -46,6 +46,7 @@ public class SupervisionNoticeService {
     private final SupervisionDiaryRepository supervisionDiaryRepository;
     private final SubItemDatabaseRepository subItemDatabaseRepository;
     private final UserRepository userRepository;
+    private final PagePermissionService pagePermissions;
 
     private SupervisionNotice locked(Long id) {
         SupervisionNotice record = (SupervisionNotice) diaryResources.load("supervision-notices", id, true);
@@ -54,11 +55,12 @@ public class SupervisionNoticeService {
     }
 
     public PageResult<SupervisionNotice> list(int pageNum, int pageSize, Long projectId, String code, String status) {
+        if (projectId != null) access.requireCategory(projectId, ProjectAccessService.SUPERVISION);
         pageNum = PageUtils.normalizePageNum(pageNum);
         pageSize = PageUtils.normalizePageSize(pageSize);
         Specification<SupervisionNotice> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
-            predicates.add(access.scope(root, cb));
+            predicates.add(access.scope(root, cb, ProjectAccessService.SUPERVISION));
             if (projectId != null) {
                 predicates.add(cb.equal(root.get("projectId"), projectId));
             }
@@ -80,7 +82,7 @@ public class SupervisionNoticeService {
     public SupervisionNotice getById(Long id) {
         SupervisionNotice record = supervisionNoticeRepository.findById(id)
                 .orElseThrow(() -> new BusinessException("监理通知不存在"));
-        access.requireRead(record.getProjectId());
+        access.requireCategory(record.getProjectId(), ProjectAccessService.SUPERVISION);
         fillRelatedDiary(record);
         fillDocumentDirectories(record);
         return record;
@@ -176,7 +178,9 @@ public class SupervisionNoticeService {
     }
 
     public SupervisionNotice create(SupervisionNoticeDTO dto) {
-        access.requireRead(dto.getProjectId());
+        access.requireCategory(dto.getProjectId(), ProjectAccessService.SUPERVISION);
+        // Major-2：通知单全部写入口与 reply 同一受管账号页面权限守卫。
+        pagePermissions.requireForManagedUser(PagePermissionService.SUPERVISION_NOTICE, "没有监理通知单写入权限");
         attachmentAccess.bind(dto.getProjectId(), dto.getPhotos(), dto.getAttachments());
         supervisionNoticeRepository.findByCode(dto.getCode())
                 .filter(e -> !"inactive".equals(e.getStatus()))
@@ -206,12 +210,17 @@ public class SupervisionNoticeService {
     public SupervisionNotice update(Long id, SupervisionNoticeDTO dto) {
         SupervisionNotice existing = locked(id);
         access.requireEdit(existing.getProjectId(), existing.getAuthorId());
+        pagePermissions.requireForManagedUser(PagePermissionService.SUPERVISION_NOTICE, "没有监理通知单写入权限");
         if (!java.util.Objects.equals(dto.getProjectId(), existing.getProjectId())) throw new BusinessException(400, "不可更换记录所属项目");
         attachmentAccess.bind(existing.getProjectId(), dto.getPhotos(), dto.getAttachments());
-        // 正文锁定：已下发、已回复或已验证的单据正文不得覆盖，避免绕过审批流篡改既成事实。
-        if (CONTENT_LOCKED_STATUSES.contains(existing.getStatus())
-                && !java.util.Objects.equals(dto.getContent(), existing.getContent())) {
-            throw new BusinessException(409, "已下发或已回复的通知单正文不可覆盖，如需修正请新建修订版本");
+        // 原件冻结：已下发/已回复/已验证的单据标题与正文不得覆盖；照片附件仅允许追加验证/回复留痕，
+        // 禁止替换或删除原始证据，避免绕过审批流篡改既成事实。
+        boolean frozen = CONTENT_LOCKED_STATUSES.contains(existing.getStatus());
+        if (frozen) {
+            requireFrozenText(dto.getTitle(), existing.getTitle(), "标题");
+            requireFrozenText(dto.getContent(), existing.getContent(), "正文");
+            requireFrozenEvidence(dto.getPhotos(), existing.getPhotos());
+            requireFrozenEvidence(dto.getAttachments(), existing.getAttachments());
         }
         if (dto.getCode() != null && !dto.getCode().equals(existing.getCode())) {
             supervisionNoticeRepository.findByCode(dto.getCode())
@@ -221,12 +230,12 @@ public class SupervisionNoticeService {
         existing.setCode(dto.getCode());
         existing.setProjectId(dto.getProjectId());
         existing.setNoticeDate(dto.getNoticeDate());
-        existing.setTitle(dto.getTitle());
-        existing.setContent(dto.getContent());
+        existing.setTitle(frozen && dto.getTitle() == null ? existing.getTitle() : dto.getTitle());
+        existing.setContent(frozen && dto.getContent() == null ? existing.getContent() : dto.getContent());
         existing.setDeadline(dto.getDeadline());
         existing.setPriority(dto.getPriority());
-        existing.setPhotos(dto.getPhotos());
-        existing.setAttachments(dto.getAttachments());
+        existing.setPhotos(frozen && dto.getPhotos() == null ? existing.getPhotos() : dto.getPhotos());
+        existing.setAttachments(frozen && dto.getAttachments() == null ? existing.getAttachments() : dto.getAttachments());
         existing.setRelatedDiaryId(resolveDiaryId(dto.getRelatedDiaryId(), existing.getProjectId()));
         existing.setDocumentDirectoryIds(resolveDocumentDirectoryIds(dto.getDocumentDirectoryIds(), existing.getProjectId()));
         // 状态流转白名单：只允许草稿→已下发、已下发→已逾期、已回复→已验证，其余跳转一律拒绝。
@@ -247,6 +256,7 @@ public class SupervisionNoticeService {
     public void delete(Long id) {
         SupervisionNotice existing = locked(id);
         access.requireEdit(existing.getProjectId(), existing.getAuthorId());
+        pagePermissions.requireForManagedUser(PagePermissionService.SUPERVISION_NOTICE, "没有监理通知单写入权限");
         existing.setStatus("inactive");
         diaryReferences.invalidate("supervision-notices", existing, true);
         supervisionNoticeRepository.save(existing);
@@ -254,6 +264,8 @@ public class SupervisionNoticeService {
 
     public SupervisionNotice reply(ReplyDTO dto) {
         SupervisionNotice existing = locked(dto.getId());
+        // D04-N 第三方责任人契约：未被授予通知单页面权限的受管外部成员不得代答并改写状态。
+        pagePermissions.requireForManagedUser(PagePermissionService.SUPERVISION_NOTICE, "没有监理通知单回复权限");
         if (!"issued".equals(existing.getStatus()) && !"overdue".equals(existing.getStatus())) {
             throw new BusinessException("只有已下发或已逾期状态的通知单才能回复");
         }
@@ -269,6 +281,55 @@ public class SupervisionNoticeService {
     }
 
     public List<SupervisionNotice> findByStatus(String status) {
-        return supervisionNoticeRepository.findAll((root, query, cb) -> cb.and(access.scope(root, cb), cb.equal(root.get("status"), status)));
+        return supervisionNoticeRepository.findAll((root, query, cb) -> cb.and(access.scope(root, cb, ProjectAccessService.SUPERVISION), cb.equal(root.get("status"), status)));
+    }
+
+    private static final com.fasterxml.jackson.databind.ObjectMapper EVIDENCE_JSON = new com.fasterxml.jackson.databind.ObjectMapper();
+
+    private void requireFrozenText(String incoming, String original, String label) {
+        if (incoming != null && !java.util.Objects.equals(incoming, original))
+            throw new BusinessException(409, "已下发或已回复的通知单" + label + "不可覆盖，如需修正请新建修订版本");
+    }
+
+    /** 原件证据冻结：原有条目必须全部保留，新增条目仅允许验证/回复留痕（source=verify/reply）。 */
+    private void requireFrozenEvidence(String incoming, String original) {
+        if (incoming == null || java.util.Objects.equals(incoming, original)) return;
+        java.util.Set<String> originalUrls = evidenceUrls(original);
+        java.util.Set<String> incomingUrls = new java.util.HashSet<>();
+        try {
+            com.fasterxml.jackson.databind.JsonNode arr = EVIDENCE_JSON.readTree(incoming);
+            if (!arr.isArray()) throw new BusinessException(409, "已发送原件的照片与附件不可替换");
+            for (com.fasterxml.jackson.databind.JsonNode item : arr) {
+                String url = item.isTextual() ? item.asText() : item.path("url").asText(null);
+                if (url == null || url.isEmpty()) throw new BusinessException(409, "已发送原件的照片与附件不可替换");
+                incomingUrls.add(url);
+                if (!originalUrls.contains(url)) {
+                    String source = item.path("source").asText("");
+                    if (!"verify".equals(source) && !"reply".equals(source))
+                        throw new BusinessException(409, "已发送原件的照片与附件不可替换，仅允许追加验证或回复留痕");
+                }
+            }
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException(409, "已发送原件的照片与附件不可替换");
+        }
+        if (!incomingUrls.containsAll(originalUrls))
+            throw new BusinessException(409, "已发送原件的照片与附件不可删除或替换");
+    }
+
+    private java.util.Set<String> evidenceUrls(String json) {
+        java.util.Set<String> urls = new java.util.HashSet<>();
+        if (json == null || json.isBlank()) return urls;
+        try {
+            com.fasterxml.jackson.databind.JsonNode arr = EVIDENCE_JSON.readTree(json);
+            if (arr.isArray()) for (com.fasterxml.jackson.databind.JsonNode item : arr) {
+                String url = item.isTextual() ? item.asText() : item.path("url").asText(null);
+                if (url != null && !url.isEmpty()) urls.add(url);
+            }
+        } catch (Exception ignored) {
+            // 原件为非标准 JSON 时按无原条目处理，新增条目仍须带验证/回复留痕标记
+        }
+        return urls;
     }
 }

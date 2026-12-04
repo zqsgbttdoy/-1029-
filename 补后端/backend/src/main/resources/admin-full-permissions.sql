@@ -5,9 +5,9 @@
 -- 用法（服务器）：sudo mysql --default-character-set=utf8mb4 supervision_db < admin-full-permissions.sql
 --
 -- 权限生效规则（与后端源码一致）：
---   1) 后端接口鉴权只认角色编码 'admin'（@RequireRole("admin") 与 ProjectAccessService.isAdmin()），
+--   1) 管理员身份沿用角色编码 'admin'（@RequireRole("admin") 与 ProjectAccessService.isAdmin()），
 --      admin 角色天然拥有全部接口、全部项目的读写与审核权限；
---   2) sys_permission / sys_role_permission 用于“权限设置”页展示与勾选，本脚本把全部菜单权限绑定给 admin 角色；
+--   2) sys_permission / sys_role_permission 用于“权限设置”页展示与勾选；日常巡检问题分析额外实时校验页面权限，本脚本把全部菜单权限绑定给 admin 角色；
 --   3) 角色变更即时生效（每次请求实时查库），无需重启服务、无需重新登录。
 -- 编写约定：只用“字段 = 字面量”比较、FROM DUAL 取单行，兼容 MySQL 8（避免派生表排序规则冲突）与 H2。
 -- 本脚本不修改 admin 密码。
@@ -55,7 +55,7 @@ INSERT INTO sys_permission (name, code, module, description, parent_id, sort_ord
 SELECT '系统设置', 'menu:system', 'system', '操作日志、消息中心、工作标准配置', NULL, 7, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM sys_permission WHERE code = 'menu:system');
 
--- 5. 功能页面权限（25 个，与左侧导航菜单一一对应；description 为页面文件名）
+-- 5. 功能页面权限（27 个，与左侧导航菜单一一对应；description 为页面文件名）
 INSERT INTO sys_permission (name, code, module, description, parent_id, sort_order, create_time, update_time)
 SELECT '仪表盘', 'page:index', p.module, 'index.html', p.id, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM sys_permission p
 WHERE p.code = 'menu:home' AND NOT EXISTS (SELECT 1 FROM sys_permission x WHERE x.code = 'page:index');
@@ -93,6 +93,9 @@ INSERT INTO sys_permission (name, code, module, description, parent_id, sort_ord
 SELECT '监理月报', 'page:supervision-monthly-report', p.module, 'supervision-monthly-report.html', p.id, 9, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM sys_permission p
 WHERE p.code = 'menu:field' AND NOT EXISTS (SELECT 1 FROM sys_permission x WHERE x.code = 'page:supervision-monthly-report');
 INSERT INTO sys_permission (name, code, module, description, parent_id, sort_order, create_time, update_time)
+SELECT '安责险巡检', 'page:safety-inspection', p.module, 'safety-inspection.html', p.id, 10, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM sys_permission p
+WHERE p.code = 'menu:field' AND NOT EXISTS (SELECT 1 FROM sys_permission x WHERE x.code = 'page:safety-inspection');
+INSERT INTO sys_permission (name, code, module, description, parent_id, sort_order, create_time, update_time)
 SELECT '工程资料目录设置', 'page:sub-item-database', p.module, 'sub-item-database.html', p.id, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM sys_permission p
 WHERE p.code = 'menu:document' AND NOT EXISTS (SELECT 1 FROM sys_permission x WHERE x.code = 'page:sub-item-database');
 INSERT INTO sys_permission (name, code, module, description, parent_id, sort_order, create_time, update_time)
@@ -110,6 +113,9 @@ WHERE p.code = 'menu:statistics' AND NOT EXISTS (SELECT 1 FROM sys_permission x 
 INSERT INTO sys_permission (name, code, module, description, parent_id, sort_order, create_time, update_time)
 SELECT '安全日志统计', 'page:safety-log-statistics', p.module, 'safety-log-statistics.html', p.id, 4, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM sys_permission p
 WHERE p.code = 'menu:statistics' AND NOT EXISTS (SELECT 1 FROM sys_permission x WHERE x.code = 'page:safety-log-statistics');
+INSERT INTO sys_permission (name, code, module, description, parent_id, sort_order, create_time, update_time)
+SELECT '日常巡检问题分析', 'page:inspection-problem-statistics', p.module, 'inspection-problem-statistics.html', p.id, 5, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM sys_permission p
+WHERE p.code = 'menu:statistics' AND NOT EXISTS (SELECT 1 FROM sys_permission x WHERE x.code = 'page:inspection-problem-statistics');
 INSERT INTO sys_permission (name, code, module, description, parent_id, sort_order, create_time, update_time)
 SELECT '部门管理', 'page:department-management', p.module, 'department-management.html', p.id, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM sys_permission p
 WHERE p.code = 'menu:team' AND NOT EXISTS (SELECT 1 FROM sys_permission x WHERE x.code = 'page:department-management');
@@ -139,7 +145,7 @@ FROM sys_role r, sys_permission p
 WHERE r.code = 'admin'
   AND NOT EXISTS (SELECT 1 FROM sys_role_permission rp WHERE rp.role_id = r.id AND rp.permission_id = p.id);
 
--- 7. 核验（期望：status=active，is_admin=1，permission_total 与 admin_bound 相等，首次执行均为 32）
+-- 7. 核验（期望：status=active，is_admin=1，permission_total 与 admin_bound 相等，首次执行均为 34）
 SELECT u.id, u.name, u.status,
        (SELECT COUNT(*) FROM sys_user_role ur JOIN sys_role r ON r.id = ur.role_id
          WHERE ur.user_id = u.id AND r.code = 'admin' AND r.status = 'active') AS is_admin,

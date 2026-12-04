@@ -71,6 +71,58 @@ BEGIN
     IF DATABASE() IS NULL THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Select the target database first';
     END IF;
+    -- 安责险巡检增加项目归属；历史独立问卷保留空项目，不推断其归属。
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='biz_safety_inspection') THEN
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='biz_safety_inspection' AND column_name='project_id') THEN
+            ALTER TABLE biz_safety_inspection ADD COLUMN project_id BIGINT NULL COMMENT '安责险项目ID' AFTER title;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='biz_safety_inspection' AND index_name='idx_safety_inspection_project') THEN
+            ALTER TABLE biz_safety_inspection ADD INDEX idx_safety_inspection_project (project_id);
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='biz_safety_inspection' AND column_name='start_photo_url') THEN
+            ALTER TABLE biz_safety_inspection ADD COLUMN start_photo_url VARCHAR(500) NULL COMMENT '开始现场照片' AFTER remark;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='biz_safety_inspection' AND column_name='start_photo_name') THEN
+            ALTER TABLE biz_safety_inspection ADD COLUMN start_photo_name VARCHAR(255) NULL COMMENT '开始现场照片名称' AFTER start_photo_url;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='biz_safety_inspection' AND column_name='latitude') THEN
+            ALTER TABLE biz_safety_inspection ADD COLUMN latitude DOUBLE NULL COMMENT '纬度' AFTER start_photo_name;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='biz_safety_inspection' AND column_name='longitude') THEN
+            ALTER TABLE biz_safety_inspection ADD COLUMN longitude DOUBLE NULL COMMENT '经度' AFTER latitude;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='biz_safety_inspection' AND column_name='location_accuracy') THEN
+            ALTER TABLE biz_safety_inspection ADD COLUMN location_accuracy DOUBLE NULL COMMENT '定位精度(米)' AFTER longitude;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='biz_safety_inspection' AND column_name='location_captured_at') THEN
+            ALTER TABLE biz_safety_inspection ADD COLUMN location_captured_at DATETIME NULL COMMENT '定位采集时间' AFTER location_accuracy;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='biz_safety_inspection' AND column_name='inspector_signature_url') THEN
+            ALTER TABLE biz_safety_inspection ADD COLUMN inspector_signature_url VARCHAR(500) NULL COMMENT '检查人签字图片' AFTER creator_name;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='biz_safety_inspection' AND column_name='inspector_signature_name') THEN
+            ALTER TABLE biz_safety_inspection ADD COLUMN inspector_signature_name VARCHAR(255) NULL COMMENT '检查人签字图片名称' AFTER inspector_signature_url;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='biz_safety_inspection' AND column_name='inspector_signed_at') THEN
+            ALTER TABLE biz_safety_inspection ADD COLUMN inspector_signed_at DATETIME NULL COMMENT '检查人签字时间' AFTER inspector_signature_name;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='biz_safety_inspection' AND column_name='customer_name') THEN
+            ALTER TABLE biz_safety_inspection ADD COLUMN customer_name VARCHAR(200) NULL COMMENT '客户企业/项目名称' AFTER inspector_signed_at;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='biz_safety_inspection' AND column_name='customer_signature_url') THEN
+            ALTER TABLE biz_safety_inspection ADD COLUMN customer_signature_url VARCHAR(500) NULL COMMENT '客户签字图片' AFTER customer_name;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='biz_safety_inspection' AND column_name='customer_signature_name') THEN
+            ALTER TABLE biz_safety_inspection ADD COLUMN customer_signature_name VARCHAR(255) NULL COMMENT '客户签字图片名称' AFTER customer_signature_url;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='biz_safety_inspection' AND column_name='customer_signed_at') THEN
+            ALTER TABLE biz_safety_inspection ADD COLUMN customer_signed_at DATETIME NULL COMMENT '客户签字时间' AFTER customer_signature_name;
+        END IF;
+    END IF;
+    -- 项目类别独立于工程类型，只补可空列，不推断或改写历史项目资料。
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='biz_project' AND column_name='category') THEN
+        ALTER TABLE biz_project ADD COLUMN category VARCHAR(20) NULL COMMENT '项目类别（监理/安责险）' AFTER type;
+    END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='biz_diary_reference' AND index_name='uk_diary_reference') THEN
         ALTER TABLE biz_diary_reference ADD UNIQUE INDEX uk_diary_reference (diary_id, source_type, source_id, file_key);
     END IF;

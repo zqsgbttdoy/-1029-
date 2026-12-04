@@ -1,0 +1,92 @@
+{
+  "results": [
+    {
+      "name": "未登录访问自动跳转登录页",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "显示4个分类及正确题数",
+      "ok": true,
+      "detail": [
+        {
+          "name": "房屋建筑",
+          "count": "89 个检查项"
+        },
+        {
+          "name": "市政工程",
+          "count": "138 个检查项"
+        },
+        {
+          "name": "装饰装修",
+          "count": "147 个检查项"
+        },
+        {
+          "name": "会展演出",
+          "count": "29 个检查项"
+        }
+      ]
+    },
+    {
+      "name": "仪表盘存在安责险巡检入口",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "会展演出选项使用是/否/不适用",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "保存暂存包含答案和说明",
+      "ok": true,
+      "detail": {
+        "note": "@SUM(A1:A2)",
+        "answer": "no"
+      }
+    },
+    {
+      "name": "重新进入分类可恢复暂存",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "无结果搜索显示空状态",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "收起大类生效",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "展开大类生效",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "缺答时阻止提交并提示数量",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "提交后自动打开详情",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "详情统计为29项且1项隐患",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "标题按纯文本展示不发生HTML注入",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "runtimeErrors": [],
+  "created": [],
+  "error": "Error: 等待超时: 记录列表回显\n    at Session.waitFor (E:\\希地工作\\trae 文件保存\\完整版-监理 - qoder\\测试工作区\\安责险巡检验收-20261201\\browser-check.cjs:30:11)\n    at async main (E:\\希地工作\\trae 文件保存\\完整版-监理 - qoder\\测试工作区\\安责险巡检验收-20261201\\browser-check.cjs:91:3)"
+}

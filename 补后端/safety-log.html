@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>监理现场管理系统 - 监理安全日志</title>
+    <title>建筑现场管理系统 - 监理安全日志</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background: #F0F5FF; color: #1F2937; display: flex; min-height: 100vh; }
@@ -375,7 +375,7 @@
 </head>
 <body>
     <div class="sidebar">
-        <div class="sidebar-logo"><h2>监理现场管理系统</h2></div>
+        <div class="sidebar-logo"><h2>建筑现场管理系统</h2></div>
         <div class="menu-group"><a class="menu-item" href="index.html"><span class="icon">📊</span> 仪表盘</a></div>
         <div class="menu-group"><div class="menu-group-title">项目管理</div><a class="menu-item" href="project-ledger.html"><span class="icon">📁</span> 项目台账</a><a class="menu-item" href="building-management.html"><span class="icon">▥</span> 建筑详情管理</a></div>
         <div class="menu-group">
@@ -391,7 +391,7 @@
             <a class="menu-item" href="supervision-monthly-report.html"><span class="icon">📊</span> 监理月报</a>
         </div>
         <div class="menu-group"><div class="menu-group-title">项目资料</div><a class="menu-item" href="sub-item-database.html"><span class="icon">🗄️</span> 工程资料目录设置</a><a class="menu-item" href="project-data-upload.html"><span class="icon">📤</span> 工程资料上传</a></div>
-        <div class="menu-group"><div class="menu-group-title">数据统计</div><a class="menu-item" href="diary-statistics.html"><span class="icon">📈</span> 日记统计</a><a class="menu-item" href="diary-report.html"><span class="icon">📑</span> 日记报表</a><a class="menu-item" href="log-statistics.html"><span class="icon">📊</span> 日志统计</a><a class="menu-item" href="safety-log-statistics.html"><span class="icon">🛡️</span> 安全日志统计</a></div>
+        <div class="menu-group"><div class="menu-group-title">数据统计</div><a class="menu-item" href="diary-statistics.html"><span class="icon">📈</span> 日记统计</a><a class="menu-item" href="diary-report.html"><span class="icon">📑</span> 日记报表</a><a class="menu-item" href="log-statistics.html"><span class="icon">📊</span> 日志统计</a><a class="menu-item" href="safety-log-statistics.html"><span class="icon">🛡️</span> 安全日志统计</a><a class="menu-item" href="inspection-problem-statistics.html" data-permission="page:inspection-problem-statistics" hidden style="display:none"><span class="icon">📉</span> 日常巡检问题分析</a></div>
         <div class="menu-group"><div class="menu-group-title">团队管理</div><a class="menu-item" href="department-management.html"><span class="icon">🏢</span> 部门管理</a><a class="menu-item" href="personnel-management.html"><span class="icon">👥</span> 人员管理</a><a class="menu-item" href="permission-settings.html"><span class="icon">🔐</span> 权限设置</a><a class="menu-item" href="process-management.html"><span class="icon">🔄</span> 流程管理</a></div>
         <div class="menu-group"><div class="menu-group-title">系统设置</div><a class="menu-item" href="operation-log.html"><span class="icon">📜</span> 操作日志</a><a class="menu-item" href="message-center.html"><span class="icon">🔔</span> 消息中心</a><a class="menu-item" href="work-standard-config.html"><span class="icon">⚙️</span> 工作标准配置</a></div>
     </div>
@@ -406,7 +406,7 @@
             <div class="toolbar">
                 <div class="toolbar-left">
                     <div class="search-box"><span class="search-icon">🔍</span><input type="text" placeholder="搜索安全日志..." id="searchInput"><button class="btn btn-primary btn-sm" onclick="searchData()" style="margin-left:8px;height:32px;">搜索</button></div>
-                    <select class="filter-select" id="projectFilter" aria-label="筛选或选择本次填报项目" onchange="clearSafetyProjectHint()"><option value="">全部项目</option></select>
+                    <select class="filter-select" id="projectFilter" aria-label="筛选或选择本次填报项目" onchange="clearSafetyProjectHint()"><option value="">全部监理项目</option></select>
                     <select class="filter-select" id="statusFilter" aria-label="按记录状态筛选" title="选择草稿后，点击列表中的继续编辑" onchange="window.__urlStatus = null; filterData()"><option value="">全部状态</option><option value="draft">草稿</option><option value="pending">已提交（待审核）</option><option value="approved">审核通过</option><option value="rejected">驳回</option></select>
                     <label class="mine-filter" title="只看本人填写的记录"><input type="checkbox" id="mineFilter" onchange="applyMineFilter()">仅本人</label>
                     <button class="btn btn-primary btn-sm" onclick="filterData()" style="height:36px;">确认</button>
@@ -1352,7 +1352,8 @@
                     dto.code = created.code || dto.code;
                 }
                 if (existed || dto.status === 'submitted') {
-                    await App.apiFetch('/safety-logs/' + rec.id, { method: 'PUT', body: dto });
+                    if (rec.lockVersion == null) throw new Error('缺少记录版本，请关闭后重新打开该记录再保存');
+                    await App.apiFetch('/safety-logs/' + rec.id, { method: 'PUT', body: dto, headers: { 'X-Record-Version': rec.lockVersion } });
                 }
                 setSafetySaving(false);
                 App.toast(msg, 'success');
@@ -1463,6 +1464,7 @@
                 id: r.id,
                 authorId: r.authorId,
                 sourceRecordId: r.sourceRecordId,
+                lockVersion: (r.lockVersion != null) ? r.lockVersion : null,
                 projectId: r.projectId,
                 code: r.code || '',
                 date: (r.logDate || '').slice(0, 10),
@@ -1481,17 +1483,19 @@
             if (!window.App) return;
             safetyProjectsReady = false;
             try {
-                var list = [], pageNum = 1, page;
+                var list = [], pageNum = 1, page, fetched = 0;
                 do {
                     page = await App.apiGetPage('/projects', { pageNum: pageNum++, pageSize: 200 });
-                    list = list.concat(page.list || []);
-                } while ((page.list || []).length && list.length < page.total);
+                    var rows = page.list || [];
+                    fetched += rows.length;
+                    list = list.concat(rows.filter(function (p) { return !p.category || p.category === '监理'; }));
+                } while (rows.length && fetched < page.total);
                 projectsMap = {};
                 list.forEach(function (p) { projectsMap[p.id] = p.name; });
                 var pf = document.getElementById('projectFilter');
-                if (pf) pf.innerHTML = '<option value="">全部项目</option>' + list.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>'; }).join('');
+                if (pf) pf.innerHTML = '<option value="">全部监理项目</option>' + list.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>'; }).join('');
                 safetyProjectsReady = true;
-                document.getElementById('safetyPageHint').textContent = '';
+                document.getElementById('safetyPageHint').textContent = '仅显示监理类别项目，未设置类别的旧项目按监理兼容。';
             } catch (e) {
                 document.getElementById('safetyPageHint').textContent = '项目加载失败，请刷新页面后重试。';
             }

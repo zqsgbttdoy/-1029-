@@ -67,7 +67,9 @@ class DiaryReferenceIntegrationTest {
         return request.contentType("application/json").content(json.writeValueAsString(value));
     }
     String upload(long user) throws Exception {
-        return call(user, multipart("/files/upload").file(new MockMultipartFile("file", "原件.jpg", "image/jpeg", new byte[]{1, 2, 3})), 200).path("url").asText();
+        // 真实 1x1 PNG 字节：图片扩展名须通过真实解码校验（D-TP09）
+        return call(user, multipart("/files/upload").file(new MockMultipartFile("file", "原件.jpg", "image/jpeg",
+                java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aS9sAAAAASUVORK5CYII="))), 200).path("url").asText();
     }
     JsonNode create(long user, String type, Object value) throws Exception {
         return call(user, body(post("/" + type).header("Idempotency-Key", UUID.randomUUID().toString()), value), 200);
@@ -266,7 +268,7 @@ class DiaryReferenceIntegrationTest {
     }
     @Test void checklistProblemFilesAreRealResourcesAndRemovalInvalidates() throws Exception {
         var input = Map.of("projectId", project, "inspectionDate", "2026-10-30", "location", "一层", "content", "检查",
-            "checklist", json.writeValueAsString(Map.of("version", 1, "items", List.of(Map.of("id", "i1", "content", "检查项", "result", "noncompliant", "required", false,
+            "checklist", json.writeValueAsString(Map.of("version", 1, "items", List.of(Map.of("id", "i1", "problemType", "安全问题", "content", "检查项", "result", "noncompliant", "required", false,
                 "problems", List.of(Map.of("id", "p1", "name", "问题", "type", "安全问题", "attachments", List.of(Map.of("url", file, "name", "问题附件.jpg")))))))));
         JsonNode source = create(author, "daily-inspections", input);
         assertEquals(file, resources(author, "daily-inspections").path("list").get(0).path("files").get(0).path("file").asText());

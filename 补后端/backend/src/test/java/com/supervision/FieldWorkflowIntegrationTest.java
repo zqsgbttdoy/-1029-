@@ -64,7 +64,9 @@ class FieldWorkflowIntegrationTest {
         return request.contentType("application/json").content(json.writeValueAsString(body));
     }
     String upload(long uid) throws Exception {
-        var file = new MockMultipartFile("file", "site.jpg", "image/jpeg", new byte[]{1, 2, 3});
+        // 真实 1x1 PNG 字节：上传接口已对图片扩展名做真实解码校验（D-TP09），伪造字节会被 400 拒绝
+        var file = new MockMultipartFile("file", "site.jpg", "image/jpeg",
+                java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aS9sAAAAASUVORK5CYII="));
         MvcResult result = mvc.perform(multipart("/files/upload").file(file).header("Authorization", token(uid)))
                 .andExpect(status().isOk()).andReturn();
         return json.readTree(result.getResponse().getContentAsByteArray()).path("data").path("url").asText();
@@ -87,7 +89,7 @@ class FieldWorkflowIntegrationTest {
     Map<String, Object> dailyChecklistBody(String result, String attachment) throws Exception {
         var problem = new LinkedHashMap<String, Object>(Map.of("id", "problem-1", "name", "防护缺失", "type", "安全问题", "description", "现场说明",
                 "foundById", outsider, "foundByName", "伪造发现人", "attachments", attachment == null ? List.of() : List.of(Map.of("url", attachment, "name", "问题照片.jpg"))));
-        var item = Map.of("id", "item-1", "category", "一般", "content", "检查临边防护", "method", "目测", "standard", "专项方案", "required", true, "result", result, "problems", List.of(problem));
+        var item = Map.of("id", "item-1", "problemType", "安全问题", "category", "一般", "content", "检查临边防护", "method", "目测", "standard", "专项方案", "required", true, "result", result, "problems", List.of(problem));
         return new LinkedHashMap<>(Map.of("projectId", project, "inspectionDate", "2026-10-29", "location", "三层临边", "content", "巡视原文", "issues", "历史补充说明",
                 "checklist", json.writeValueAsString(Map.of("version", 1, "items", List.of(item)))));
     }
@@ -101,6 +103,8 @@ class FieldWorkflowIntegrationTest {
         String path = "/daily-inspections/" + record.path("id").asLong();
         assertEquals(record.path("id"), create(author, "daily-inspections", input, key).path("id"));
         JsonNode details = json.readTree(record.path("checklist").asText());
+        assertEquals("安全问题", details.path("items").get(0).path("problemType").asText());
+        assertEquals("安全问题", details.path("items").get(0).path("problems").get(0).path("type").asText());
         assertEquals(author, details.path("items").get(0).path("problems").get(0).path("foundById").asLong());
         assertEquals("测试人员" + author, record.path("authorName").asText());
         assertEquals(0, record.path("workerCount").asInt()); assertEquals(3, record.path("manageCount").asInt());
@@ -124,9 +128,9 @@ class FieldWorkflowIntegrationTest {
         call(author, get("/files/access").param("url", photo), 200);
         call(reviewer, get("/files/access").param("url", photo), 200);
         assertTrue(call(reviewer, get(path + "/history"), 200).toString().contains("防护缺失"));
-        // 问题名称与类型已下线：仅带说明的新结构可直接新建并提交，历史字段不被重建
+        // 问题名称已下线、问题级类型选填：检查项类型必选，仅带说明的问题结构可直接新建并提交
         var minimalProblem = Map.of("id", "problem-desc", "description", "仅说明的问题", "attachments", List.of());
-        var minimalItem = Map.of("id", "item-desc", "content", "检查安全网", "result", "noncompliant", "problems", List.of(minimalProblem));
+        var minimalItem = Map.of("id", "item-desc", "problemType", "安全问题", "content", "检查安全网", "result", "noncompliant", "problems", List.of(minimalProblem));
         var minimal = new LinkedHashMap<String, Object>(Map.of("projectId", project, "inspectionDate", "2026-10-29",
                 "checklist", json.writeValueAsString(Map.of("version", 1, "items", List.of(minimalItem)))));
         JsonNode minimalRecord = create(author, "daily-inspections", minimal, UUID.randomUUID().toString());
@@ -141,6 +145,25 @@ class FieldWorkflowIntegrationTest {
         assertEquals("recorded", submit(oldRecord, "daily-inspections").path("status").asText());
     }
 
+    @Test void dailyProblemTypesRoundTripAndRejectUnknown() throws Exception {
+        for (String type : List.of("质量问题", "主体结构", "安全问题", "高处作业", "工艺问题")) {
+            var input = dailyChecklistBody("noncompliant", null);
+            var checklist = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(input.get("checklist").toString());
+            ((com.fasterxml.jackson.databind.node.ObjectNode) checklist.path("items").get(0)).put("problemType", type);
+            input.put("checklist", checklist.toString());
+            JsonNode record = create(author, "daily-inspections", input, UUID.randomUUID().toString());
+            JsonNode saved = json.readTree(record.path("checklist").asText()).path("items").get(0);
+            assertEquals(type, saved.path("problemType").asText());
+            JsonNode fetched = call(author, get("/daily-inspections/" + record.path("id").asLong()), 200);
+            assertEquals(type, json.readTree(fetched.path("checklist").asText()).path("items").get(0).path("problemType").asText());
+        }
+        var invalid = dailyChecklistBody("noncompliant", null);
+        var checklist = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(invalid.get("checklist").toString());
+        ((com.fasterxml.jackson.databind.node.ObjectNode) checklist.path("items").get(0)).put("problemType", "未知隐患类型");
+        invalid.put("checklist", checklist.toString());
+        call(author, body(post("/daily-inspections").header("Idempotency-Key", UUID.randomUUID().toString()), invalid), 400);
+    }
+
     @Test void dailyChecklistDraftAndSubmissionValidation() throws Exception {
         // 有问题自动不符合：请求 unchecked 仍归一为不符合，可直接提交保存
         var input = dailyChecklistBody("unchecked", null);
@@ -149,17 +172,19 @@ class FieldWorkflowIntegrationTest {
         String path = "/daily-inspections/" + record.path("id").asLong();
         assertEquals("noncompliant", json.readTree(record.path("checklist").asText()).path("items").get(0).path("result").asText());
         record = call(author, body(put(path).header("X-Record-Version", record.path("lockVersion").asLong()), Map.of("endTime", "2026-10-29T09:00:00")), 200);
-        // 未检查（无问题）允许保存与提交；草稿可暂存空白内容，提交仍拦截
+        // 未检查（无问题）允许保存与提交；草稿可暂未选择问题类型，提交仍拦截
         var unchecked = json.readTree(input.get("checklist").toString());
         ((com.fasterxml.jackson.databind.node.ObjectNode) unchecked.path("items").get(0)).put("result", "unchecked").putArray("problems");
         record = call(author, body(put(path).header("X-Record-Version", record.path("lockVersion").asLong()), Map.of("checklist", unchecked.toString())), 200);
         assertEquals("unchecked", json.readTree(record.path("checklist").asText()).path("items").get(0).path("result").asText());
-        var blank = unchecked.deepCopy();
-        ((com.fasterxml.jackson.databind.node.ObjectNode) blank.path("items").get(0)).put("content", " ");
-        record = call(author, body(put(path).header("X-Record-Version", record.path("lockVersion").asLong()), Map.of("checklist", blank.toString())), 200);
+        var missingType = unchecked.deepCopy();
+        ((com.fasterxml.jackson.databind.node.ObjectNode) missingType.path("items").get(0)).remove("problemType");
+        record = call(author, body(put(path).header("X-Record-Version", record.path("lockVersion").asLong()), Map.of("checklist", missingType.toString())), 200);
         call(author, post(path + "/submit").header("X-Record-Version", record.path("lockVersion").asLong()), 400);
-        record = call(author, body(put(path).header("X-Record-Version", record.path("lockVersion").asLong()), Map.of("checklist", unchecked.toString())), 200);
-        // submit 会提升乐观锁版本，后续继续编辑须接住返回记录
+        // 检查内容选填：类型已选但内容为空白时允许提交保存
+        var blankContent = unchecked.deepCopy();
+        ((com.fasterxml.jackson.databind.node.ObjectNode) blankContent.path("items").get(0)).put("content", " ");
+        record = call(author, body(put(path).header("X-Record-Version", record.path("lockVersion").asLong()), Map.of("checklist", blankContent.toString())), 200);
         record = submit(record, "daily-inspections");
         assertEquals("recorded", record.path("status").asText());
         // 零问题的不符合项允许提交
@@ -595,7 +620,7 @@ class FieldWorkflowIntegrationTest {
         input.put("code", "SAFE-SUBMIT-" + project);
         JsonNode submitted = call(author, body(post("/safety-logs"), input), 200);
         input.put("status", "submitted");
-        call(author, body(put("/safety-logs/" + submitted.path("id").asLong()), input), 200);
+        call(author, body(put("/safety-logs/" + submitted.path("id").asLong()).header("X-Record-Version", submitted.path("lockVersion").asLong()), input), 200);
         JsonNode listed = call(author, get("/records/safety-logs").param("projectId", "" + project).param("status", "draft"), 200);
         assertEquals(1, listed.path("total").asInt()); assertEquals(draftRecord.path("id"), listed.path("list").get(0).path("id"));
         assertEquals(listed, call(author, get("/safety-logs").param("pageSize", "20").param("projectId", "" + project).param("status", "draft"), 200));
@@ -689,12 +714,12 @@ class FieldWorkflowIntegrationTest {
         String root = "/safety-logs/" + first.path("id").asLong();
         call(author, post(root + "/new-version"), 409);
         input.put("status", "submitted");
-        first = call(author, body(put(root), input), 200);
-        call(author, body(put(root), input), 409); call(author, delete(root), 409);
+        first = call(author, body(put(root).header("X-Record-Version", first.path("lockVersion").asLong()), input), 200);
+        call(author, body(put(root).header("X-Record-Version", first.path("lockVersion").asLong()), input), 409); call(author, delete(root), 409);
         first = call(reviewer, body(post(root + "/approve"), Map.of("status", "rejected", "rejectReason", "补充防护记录")), 200);
         // 数据库存储会规范化时间精度，使用驳回后的读取结果作为原件不可变基线。
         first = call(author, get(root), 200);
-        call(author, body(put(root), input), 409); call(author, delete(root), 409);
+        call(author, body(put(root).header("X-Record-Version", first.path("lockVersion").asLong()), input), 409); call(author, delete(root), 409);
         call(reviewer, post(root + "/new-version"), 403); call(outsider, get(root + "/versions"), 403);
         JsonNode second = call(author, post(root + "/new-version"), 200);
         assertEquals(2, second.path("version").asInt()); assertNotEquals(first.path("id"), second.path("id"));
@@ -704,8 +729,8 @@ class FieldWorkflowIntegrationTest {
         assertEquals(second.path("id"), call(author, post(root + "/new-version"), 200).path("id"));
         String secondPath = "/safety-logs/" + second.path("id").asLong();
         input.put("code", second.path("code").asText()); input.put("content", "V2安全正文"); input.put("photos", "[]");
-        input.put("logDate", "2026-09-24"); call(author, body(put(secondPath), input), 400); input.put("logDate", "2026-09-23");
-        call(author, body(put(secondPath), input), 200);
+        input.put("logDate", "2026-09-24"); call(author, body(put(secondPath).header("X-Record-Version", second.path("lockVersion").asLong()), input), 400); input.put("logDate", "2026-09-23");
+        call(author, body(put(secondPath).header("X-Record-Version", second.path("lockVersion").asLong()), input), 200);
         call(reviewer, body(post(secondPath + "/approve"), Map.of("status", "rejected", "rejectReason", "再次补充")), 200);
         JsonNode third = call(author, post(secondPath + "/new-version"), 200);
         assertEquals(3, third.path("version").asInt());
@@ -727,7 +752,7 @@ class FieldWorkflowIntegrationTest {
             JsonNode first = safety ? call(author, body(post("/" + kind), input), 200) : create(author, kind, input, UUID.randomUUID().toString());
             String path = "/" + kind + "/" + first.path("id").asLong();
             if (safety) {
-                input.put("status", "submitted"); call(author, body(put(path), input), 200);
+                input.put("status", "submitted"); call(author, body(put(path).header("X-Record-Version", first.path("lockVersion").asLong()), input), 200);
                 call(reviewer, body(post(path + "/approve"), Map.of("status", "rejected", "rejectReason", "补充")), 200);
             } else approve(submit(first, kind), kind, "rejected");
             ExecutorService pool = Executors.newFixedThreadPool(2);
@@ -1179,9 +1204,10 @@ class FieldWorkflowIntegrationTest {
 
     @Test void qaAcceptanceSafetySubmissionPersists() throws Exception {
         var input = acceptanceLegacyBody("logDate");
-        long id = call(author, body(post("/safety-logs"), input), 200).path("id").asLong();
+        JsonNode created = call(author, body(post("/safety-logs"), input), 200);
+        long id = created.path("id").asLong();
         input.put("status", "submitted");
-        call(author, body(put("/safety-logs/" + id), input), 200);
+        call(author, body(put("/safety-logs/" + id).header("X-Record-Version", created.path("lockVersion").asLong()), input), 200);
         assertEquals("submitted", call(author, get("/safety-logs/" + id), 200).path("status").asText());
     }
 
@@ -1201,10 +1227,11 @@ class FieldWorkflowIntegrationTest {
 
     @Test void qaAcceptanceSafetyApprovedBodyIsImmutable() throws Exception {
         var input = acceptanceLegacyBody("logDate");
-        long id = call(author, body(post("/safety-logs"), input), 200).path("id").asLong();
+        JsonNode created = call(author, body(post("/safety-logs"), input), 200);
+        long id = created.path("id").asLong();
         db.update("update biz_safety_log set status='approved' where id=?", id);
         input.put("content", "不应覆盖已批准正文");
-        call(author, body(put("/safety-logs/" + id), input), 409);
+        call(author, body(put("/safety-logs/" + id).header("X-Record-Version", created.path("lockVersion").asLong()), input), 409);
     }
 
     @Test void qaAcceptanceNoticesAndContactsCannotSkipWorkflow() throws Exception {
@@ -1296,6 +1323,24 @@ class FieldWorkflowIntegrationTest {
             bad.put("documentDirectoryIds", List.of(invalid));
             call(author, body(post("/supervision-notices"), bad), 400);
         }
+    }
+
+    @Test void workContactDeadlineDateRoundTripsThroughCreateUpdateAndDatabase() throws Exception {
+        var input = acceptanceLegacyBody("contactDate");
+        input.put("status", "draft");
+        input.put("deadlineDate", "2026-09-30");
+        JsonNode created = call(author, body(post("/work-contacts"), input), 200);
+        long id = created.path("id").asLong();
+        assertEquals("2026-09-30", created.path("deadlineDate").asText());
+        assertEquals("2026-09-30", db.queryForObject(
+                "select deadline_date from biz_work_contact where id=?", String.class, id));
+        assertEquals("2026-09-30", call(author, get("/work-contacts/" + id), 200).path("deadlineDate").asText());
+
+        input.put("deadlineDate", "2026-10-08");
+        JsonNode updated = call(author, body(put("/work-contacts/" + id), input), 200);
+        assertEquals("2026-10-08", updated.path("deadlineDate").asText());
+        assertEquals("2026-10-08", db.queryForObject(
+                "select deadline_date from biz_work_contact where id=?", String.class, id));
     }
 
     @Test void directoryAttachmentSourcesCoverEveryBusinessAndContactDirsRoundTrip() throws Exception {
@@ -1503,10 +1548,10 @@ class FieldWorkflowIntegrationTest {
         assertEquals("draft", record.path("status").asText());
         call(1, body(post(path + "/approve"), Map.of("status", "approved")), 409);
         input.put("status", "submitted");
-        assertEquals("submitted", call(1, body(put(path), input), 200).path("status").asText());
+        assertEquals("submitted", call(1, body(put(path).header("X-Record-Version", record.path("lockVersion").asLong()), input), 200).path("status").asText());
         call(author, body(post(path + "/approve"), Map.of("status", "approved")), 403);
         assertEquals("approved", call(1, body(post(path + "/approve"), Map.of("status", "approved")), 200).path("status").asText());
-        call(1, body(put(path), input), 409);
+        call(1, body(put(path).header("X-Record-Version", record.path("lockVersion").asLong()), input), 409);
     }
 
     @Test void concurrentCreateUsesDatabaseUniqueKey() throws Exception {

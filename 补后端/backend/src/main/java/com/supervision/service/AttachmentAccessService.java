@@ -222,7 +222,28 @@ public class AttachmentAccessService {
                 if (references((String) bean.getPropertyValue("photos"), url) || references((String) bean.getPropertyValue("attachments"), url)) return;
             }
         }
+        // 安责险问卷的开始照片存在独立列，逐题照片存在答案快照；均须核对项目可见范围与精确引用。
+        for (SafetyInspection inspection : em.createQuery("select r from SafetyInspection r where r.projectId in :ids"
+                + " and (r.startPhotoUrl like :url escape '!' or r.answersJson like :url escape '!')", SafetyInspection.class)
+                .setParameter("ids", ids).setParameter("url", candidate).getResultList()) {
+            if (url.equals(normalize(inspection.getStartPhotoUrl())) || answerPhotoReferences(inspection.getAnswersJson(), url)) return;
+        }
+        for (SafetyInspection inspection : em.createQuery("select r from SafetyInspection r where r.projectId is null and r.creatorId=:uid"
+                + " and (r.startPhotoUrl like :url escape '!' or r.answersJson like :url escape '!')", SafetyInspection.class)
+                .setParameter("uid", uid).setParameter("url", candidate).getResultList()) {
+            if (url.equals(normalize(inspection.getStartPhotoUrl())) || answerPhotoReferences(inspection.getAnswersJson(), url)) return;
+        }
         throw new BusinessException(403, "没有附件访问权限");
+    }
+
+    private boolean answerPhotoReferences(String json, String url) {
+        try {
+            for (JsonNode answer : mapper.readTree(json)) {
+                String photoUrl = answer.path("photo").path("url").asText();
+                if (!photoUrl.isBlank() && url.equals(normalize(photoUrl))) return true;
+            }
+        } catch (Exception ignored) { }
+        return false;
     }
 
     private boolean checklistReferences(String json, String url) {

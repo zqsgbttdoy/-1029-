@@ -1,0 +1,12 @@
+已保存
+KEY 30 张表 3
+KEY 老库升级 4
+KEY schema-project-spaces.sql 4
+KEY 上线后新功能：建筑详情管理 1
+KEY 四级空间 1
+KEY 巡检问题位置关联与反查 1
+KEY biz_inspection_problem_location 1
+24残留 0
+错误表R3 `Schema-validation: missing table` | 第 3 步 SQL 没导完（不足 30 张表），或老库漏跑升级脚本 | 回到第 3 步补齐 SOURCE；老库补跑 `schema-project-spaces.sql`
+PARAS 199
+DONE

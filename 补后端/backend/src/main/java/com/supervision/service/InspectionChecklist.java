@@ -13,7 +13,11 @@ import java.util.*;
 public class InspectionChecklist {
     private final ObjectMapper mapper;
     private static final Set<String> RESULTS = Set.of("unchecked", "compliant", "noncompliant");
-    private static final Set<String> TYPES = Set.of("质量问题", "安全问题", "人员问题", "工艺问题", "环保问题", "程序问题", "其他问题");
+    // 与 PC / 小程序问题类型目录保持一致；检查项 problemType 必选，历史 problems[].type 仅兼容读取。
+    private static final Set<String> TYPES = Set.of(
+            "质量问题", "材料与构配件", "地基与基础", "主体结构", "防水与屋面", "装饰装修", "给排水与供暖", "通风与空调", "建筑电气与智能建筑", "节能工程", "消防工程", "工序交接与验收", "成品保护与观感质量", "其他质量问题",
+            "安全问题", "安全管理与人员持证", "危险性较大的分部分项工程", "基坑与边坡", "模板工程及支撑体系", "脚手架工程", "起重机械与吊装", "高处作业", "施工临时用电", "有限空间作业", "拆除工程", "隧道与地下工程", "施工临时堆载", "施工消防", "临边洞口防护", "施工机具与特种设备", "恶劣天气与冒险作业", "职业健康与应急管理", "其他安全问题",
+            "人员问题", "工艺问题", "环保问题", "程序问题", "其他问题");
 
     private BusinessException invalid(String message) { return new BusinessException(400, message); }
 
@@ -36,7 +40,10 @@ public class InspectionChecklist {
             int problems = 0, files = 0;
             for (JsonNode item : root.path("items")) {
                 checkId(item, ids);
-                for (String key : List.of("category", "content", "method", "standard")) checkText(item, key);
+                for (String key : List.of("problemType", "category", "content", "method", "standard")) checkText(item, key);
+                // 草稿允许暂未选择，正式提交必须选择；历史问题级 type 继续兼容。
+                if (item.has("problemType") && !item.path("problemType").asText().isBlank()
+                        && !TYPES.contains(item.path("problemType").asText())) throw invalid("问题类型无效");
                 if (!RESULTS.contains(item.path("result").asText())
                         || !item.path("problems").isArray() || item.path("problems").size() > 20)
                     throw invalid("检查项的结果或问题列表无效（每项最多 20 个问题）");
@@ -56,7 +63,7 @@ public class InspectionChecklist {
                     // v1 历史问题级位置仍兼容校验，读取后合并到检查项
                     checkLocations(problem, 50, "问题");
                     for (String key : List.of("name", "type", "description")) checkText(problem, key);
-                    // 问题名称与类型已下线：仅保留说明；历史数据的类型仍校验，新记录可不带
+                    // 问题类型选填；历史名称与旧类型继续兼容
                     if (problem.has("type") && !TYPES.contains(problem.path("type").asText())) throw invalid("问题类型无效");
                     if (!problem.path("attachments").isArray()) throw invalid("问题附件必须为列表");
                     for (JsonNode file : problem.path("attachments")) {
@@ -174,7 +181,7 @@ public class InspectionChecklist {
         ArrayNode items = result.putArray("items");
         for (JsonNode item : root.path("items")) {
             ObjectNode target = items.addObject();
-            for (String key : List.of("id", "content")) target.put(key, item.path(key).asText());
+            for (String key : List.of("id", "problemType", "content")) target.put(key, item.path(key).asText());
             // 合法但矛盾的结果归一为不符合；非法状态在 parseRaw 已拒绝
             target.put("result", item.path("problems").size() > 0 ? "noncompliant" : item.path("result").asText());
             ArrayNode photos = target.putArray("photos");
@@ -188,7 +195,7 @@ public class InspectionChecklist {
             for (JsonNode problem : item.path("problems")) {
                 ObjectNode p = problemList.addObject();
                 p.put("id", problem.path("id").asText());
-                // 历史记录的名称与类型原样保留，新建记录仅存说明
+                // 类型复用历史字段并随新问题保存；名称仅兼容旧记录
                 if (problem.hasNonNull("name")) p.put("name", problem.path("name").asText());
                 if (problem.hasNonNull("type")) p.put("type", problem.path("type").asText());
                 p.put("description", problem.path("description").asText());
@@ -212,8 +219,8 @@ public class InspectionChecklist {
         int n = 0;
         for (JsonNode item : parse(raw).path("items")) {
             n++;
-            if (item.path("content").asText().isBlank()) throw invalid("请填写第 " + n + " 项检查内容");
-            // 未检查允许提交；有问题时 parse 已归一为不符合
+            if (item.path("problemType").asText().isBlank()) throw invalid("请选择第 " + n + " 项问题类型");
+            // 问题类型必选、检查内容选填；未检查允许提交，有问题时 parse 已归一为不符合
         }
     }
 

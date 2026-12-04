@@ -15,6 +15,15 @@
     const btn = (action, text, extra) => '<button type="button" data-ic-action="' + action + '" ' + (extra || '') + '>' + esc(text) + '</button>';
     const field = (key, label, value, read, problem) => '<label class="ic-field">' + esc(label)
       + '<textarea class="fd-textarea" maxlength="10000" data-' + (problem ? 'problem' : 'ic') + '-field="' + key + '"' + (read ? ' readonly' : '') + '>' + esc(value || '') + '</textarea></label>';
+    const typeField = (value, read) => {
+      const groups = C.problemTypeGroups.concat({ label: '其他问题', options: C.problemTypeOptions.filter(item => item.group === '其他问题').map(item => item.value) });
+      const known = new Set(groups.flatMap(group => group.options));
+      const legacy = value && !known.has(value) ? '<option value="' + esc(value) + '" selected>' + esc(value) + '（历史）</option>' : '';
+      return '<label class="ic-field">问题类型 *<select class="fd-select" data-ic-field="problemType" required aria-required="true"' + (read ? ' disabled' : '') + '>'
+        + '<option value="">请选择问题类型</option>' + legacy
+        + groups.map(group => '<optgroup label="' + esc(group.label) + '">' + group.options.map(type => '<option value="' + esc(type) + '"' + (value === type ? ' selected' : '') + '>' + esc(type) + '</option>').join('') + '</optgroup>').join('')
+        + '</select></label>';
+    };
     // 检查项照片是记录凭证：与问题附件分开存放，共用每份巡视 50 个附件的上限
     const fileTotal = () => data.items.reduce((n, i) => n + (i.photos || []).length
       + i.problems.reduce((s, p) => s + p.attachments.length, 0), 0);
@@ -28,11 +37,11 @@
       const read = context.readOnly;
       if (error) { host.innerHTML = '<h3>检查项</h3><p role="alert">' + esc(error) + '</p><pre>' + esc(context.raw()) + '</pre>'; return; }
       host.innerHTML = '<div class="ic-toolbar"><h3>检查项</h3>' + (read ? '' : btn('add', '添加检查项') + btn('delete-selected', '删除勾选项')) + '</div>'
-        + '<p class="ic-stats" data-ic-summary role="status"></p><p class="fd-hint">检查项手动添加。未检查也可保存提交；确认问题后该项自动记为不符合。关联位置在检查内容下方选择，该项全部问题继承同一位置。</p>'
+        + '<p class="ic-stats" data-ic-summary role="status"></p><p class="fd-hint">检查项手动添加。问题类型必选、检查内容选填；未检查也可保存提交。确认问题后该项自动记为不符合。关联位置在检查内容下方选择，该项全部问题继承同一位置。</p>'
         + '<p class="fd-error" data-ic-error role="alert" tabindex="-1"></p>'
-        + (data.items.length ? '<table class="ic-table"><thead><tr><th>选择</th><th>检查内容</th><th>检查结果</th><th>现场照片</th><th>问题与操作</th></tr></thead><tbody>'
+        + (data.items.length ? '<table class="ic-table"><thead><tr><th>选择</th><th>问题类型与检查内容</th><th>检查结果</th><th>现场照片</th><th>问题与操作</th></tr></thead><tbody>'
           + data.items.map((item, index) => '<tr data-ic-id="' + esc(item.id) + '"><td data-label="序号">' + (read ? '' : '<input type="checkbox" data-ic-select="' + item.id + '" aria-label="勾选第 ' + (index + 1) + ' 项"' + (selected.has(item.id) ? ' checked' : '') + '> ') + (index + 1) + '</td>'
-            + '<td>' + field('content', '检查内容（提交必填）', item.content, read)
+            + '<td>' + typeField(item.problemType, read) + field('content', '检查内容（选填）', item.content, read)
               + '<div class="ic-space-tags">' + (C.locationIds(item).map(id => '<span>' + esc((item.spaceSnapshots || []).find(s => s.spaceId === id)?.path || ('位置 #' + id)) + (read ? '' : btn('remove-location', '×', 'data-space-id="' + id + '" aria-label="移除此位置"')) + '</span>').join('') || '<span>未关联位置</span>') + '</div>'
               + (read ? '' : btn('locations', '选择关联位置')) + '</td>'
             + '<td><fieldset class="ic-results"><legend>检查结果</legend>' + Object.keys(C.results).map(result => '<label><input type="radio" name="result-' + item.id + '" data-ic-field="result" value="' + result + '"' + (item.result === result ? ' checked' : '') + (read || (item.problems.length && result !== 'noncompliant') ? ' disabled' : '') + '> ' + C.results[result] + '</label>').join('') + '</fieldset></td>'
@@ -74,7 +83,8 @@
       if (!editable()) return;
       if (el.dataset.problemField && panel) {
         const problem = panel.problems.find(p => p.id === el.closest('[data-problem-id]').dataset.problemId);
-        problem[el.dataset.problemField] = el.value; panel.dirty = true; return;
+        problem[el.dataset.problemField] = el.value;
+        panel.dirty = true; return;
       }
       if (!el.dataset.icField || panel) return;
       const item = data.items.find(i => i.id === el.closest('[data-ic-id]').dataset.icId);
@@ -109,7 +119,7 @@
       if (action === 'add') {
         guard(); if (data.items.length >= 100) throw new Error('最多 100 个检查项');
         data.items.push(C.newItem()); changed(); render();
-        const inputs = host.querySelectorAll('[data-ic-field="content"]'); inputs[inputs.length - 1].focus(); return;
+        const types = host.querySelectorAll('[data-ic-field="problemType"]'); types[types.length - 1].focus(); return;
       }
       if (action === 'remove-photo') {
         guard(); const item = data.items.find(i => i.id === el.closest('[data-ic-id]').dataset.icId);

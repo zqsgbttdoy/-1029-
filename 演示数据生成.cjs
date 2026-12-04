@@ -1,6 +1,6 @@
 /* eslint-disable */
 /**
- * 监理现场管理系统 —— 一键生成模拟演示数据
+ * 建筑现场管理系统 —— 一键生成模拟演示数据
  * 前提：先运行《一键启动.bat》，再运行本脚本（生成演示数据.bat）。
  */
 
@@ -93,7 +93,7 @@ async function approveRecord(token, kindPath, id, status, rejectReason) {
 }
 
 (async () => {
-  console.log('监理现场管理系统 - 演示数据生成');
+  console.log('建筑现场管理系统 - 演示数据生成');
   console.log('后端地址: ' + API_BASE);
 
   // 0. 连通性检查（未登录访问受保护接口应返回业务错误而非连不上）

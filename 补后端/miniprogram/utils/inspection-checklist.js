@@ -2,11 +2,22 @@
 (function (root) {
   'use strict';
   const results = { unchecked: '未检查', compliant: '符合', noncompliant: '不符合' };
-  const types = ['质量问题', '安全问题', '人员问题', '工艺问题', '环保问题', '程序问题', '其他问题'];
+  // 参照 GB 50300-2013 分部工程与《房屋市政工程生产安全重大事故隐患判定标准（2024版）》整理；检查项使用 problemType，历史 problems[].type 仅兼容读取。
+  const problemTypeGroups = [
+    { label: '质量问题', options: ['质量问题', '材料与构配件', '地基与基础', '主体结构', '防水与屋面', '装饰装修', '给排水与供暖', '通风与空调', '建筑电气与智能建筑', '节能工程', '消防工程', '工序交接与验收', '成品保护与观感质量', '其他质量问题'] },
+    { label: '安全问题', options: ['安全问题', '安全管理与人员持证', '危险性较大的分部分项工程', '基坑与边坡', '模板工程及支撑体系', '脚手架工程', '起重机械与吊装', '高处作业', '施工临时用电', '有限空间作业', '拆除工程', '隧道与地下工程', '施工临时堆载', '施工消防', '临边洞口防护', '施工机具与特种设备', '恶劣天气与冒险作业', '职业健康与应急管理', '其他安全问题'] }
+  ];
+  const legacyTypes = ['人员问题', '工艺问题', '环保问题', '程序问题', '其他问题'];
+  const types = Array.from(new Set(problemTypeGroups.flatMap(group => group.options).concat(legacyTypes)));
+  const problemTypeOptions = [{ value: '', label: '请选择问题类型', group: '' }].concat(
+    problemTypeGroups.concat({ label: '其他问题', options: legacyTypes }).reduce((all, group) => all.concat(group.options.map(option => ({
+      value: option, label: group.label && option !== group.label ? group.label + ' / ' + option : option, group: group.label
+    }))), [])
+  );
   const clone = value => JSON.parse(JSON.stringify(value));
   const id = () => 'ci-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + '-' + Math.random().toString(36).slice(2);
   const empty = () => ({ version: 2, items: [] });
-  const newItem = () => ({ id: id(), content: '', result: 'unchecked', photos: [], spaceIds: [], spaceSnapshots: [], problems: [] });
+  const newItem = () => ({ id: id(), problemType: '', content: '', result: 'unchecked', photos: [], spaceIds: [], spaceSnapshots: [], problems: [] });
   const newProblem = () => ({ id: id(), description: '', attachments: [] });
   const locationIds = p => Array.from(new Set(p.spaceIds || [])).sort((a, b) => a - b);
   const locationText = p => locationIds(p).map(id => ((p.spaceSnapshots || []).find(s => s.spaceId === id) || {}).path || ('位置 #' + id)).join('；') || '未关联位置';
@@ -53,7 +64,9 @@
       if (obj.spaceSnapshots != null && (!Array.isArray(obj.spaceSnapshots) || obj.spaceSnapshots.length > max || obj.spaceSnapshots.some(s => !s || !Number.isSafeInteger(s.spaceId) || s.spaceId <= 0 || typeof s.path !== 'string' || s.path.length > 1000))) throw new Error(label + '位置快照无效');
     };
     data.items.forEach((item, n) => {
-      unique(item, ids); text(item, ['category', 'content', 'method', 'standard']);
+      unique(item, ids); text(item, ['problemType', 'category', 'content', 'method', 'standard']);
+      // 草稿允许暂未选择，正式提交必须选择；历史问题级 type 继续兼容。
+      if (item.problemType != null && item.problemType.trim() && !types.includes(item.problemType)) throw new Error('问题类型无效');
       if (!Object.prototype.hasOwnProperty.call(results, item.result) || !Array.isArray(item.problems) || item.problems.length > 20) throw new Error('检查结果或问题列表无效，每项最多 20 个问题');
       // 检查项位置选填；历史合并可能超过 50，读取上限放宽，新增仍由编辑器限制 50
       locations(item, 1000, '检查项');
@@ -62,11 +75,11 @@
       if (!Array.isArray(itemPhotos) || itemPhotos.length > 10) throw new Error('检查项照片列表无效，每项最多 10 张');
       text(itemPhotos, ['name']); itemPhotos.forEach(f => { if (!f || typeof f.url !== 'string' || !f.url.trim() || Object.prototype.hasOwnProperty.call(f, 'size') && (!Number.isSafeInteger(f.size) || f.size < 0)) throw new Error('检查项照片尚未上传或格式无效'); });
       files += itemPhotos.length;
-      if (submit && !(item.content || '').trim()) throw new Error('请填写第 ' + (n + 1) + ' 项检查内容');
+      if (submit && !(item.problemType || '').trim()) throw new Error('请选择第 ' + (n + 1) + ' 项问题类型');
       // 未检查允许保存和提交；有问题时 upgrade 已归一为不符合
       item.problems.forEach(p => {
         unique(p, problemIds); text(p, ['name', 'type', 'description']);
-        // 问题名称与类型已下线：仅保留说明；历史数据的类型仍校验，缺失时视为兼容
+        // 类型选填；历史名称与七类旧类型继续兼容，缺失时不影响读取
         if (p.type != null && !types.includes(p.type)) throw new Error('问题类型无效');
         // v1 历史问题级位置仍兼容校验，读取后合并到检查项
         locations(p, 50, '问题');
@@ -90,14 +103,18 @@
   }
   function writable(raw) {
     return { version: 2, items: parse(raw).items.map(i => ({
-      id: i.id, content: i.content || '', result: i.result,
+      id: i.id, problemType: i.problemType || '', content: i.content || '', result: i.result,
       photos: (i.photos || []).map(f => {
         const value = { url: f.url, name: f.name || '' }; if (f.size != null) value.size = f.size; return value;
       }),
       spaceIds: locationIds(i),
-      problems: i.problems.map(p => ({ id: p.id, description: p.description || '', attachments: p.attachments.map(f => {
-        const value = { url: f.url, name: f.name || '' }; if (f.size != null) value.size = f.size; return value;
-      }) }))
+      problems: i.problems.map(p => {
+        const value = { id: p.id, description: p.description || '', attachments: p.attachments.map(f => {
+          const file = { url: f.url, name: f.name || '' }; if (f.size != null) file.size = f.size; return file;
+        }) };
+        if (p.type != null) value.type = p.type;
+        return value;
+      })
     })) };
   }
   // 创建副本只清除发现人等服务器身份；位置路径保留用于离线回显，保存时由服务端复核。
@@ -193,12 +210,15 @@
   }
   function format(raw) {
     return parse(raw).items.map((i, n) => [
-      (n + 1) + '. ' + (i.content || '未填写检查内容'), '结果：' + results[i.result],
+      (n + 1) + '. 问题类型：' + (i.problemType || '未选择'),
+      '检查内容：' + (i.content || '未填写（选填）'), '结果：' + results[i.result],
       '关联位置：' + locationText(i), '问题数量：' + i.problems.length,
       ...((i.photos || []).length ? ['照片：' + i.photos.map(f => f.name || '检查项照片').join('、')] : []),
-      ...i.problems.map((p, m) => '问题 ' + (m + 1) + '：' + (p.description || p.name || '未填写问题说明') + '\n发现人：' + (p.foundByName || '未同步') + '\n附件：' + (p.attachments.map(f => f.name || '文件').join('、') || '无'))
+      ...i.problems.map((p, m) => '问题 ' + (m + 1) + '：' + (p.description || p.name || '未填写问题说明')
+        + (p.type ? '\n历史问题类型：' + p.type : '')
+        + '\n发现人：' + (p.foundByName || '未同步') + '\n附件：' + (p.attachments.map(f => f.name || '文件').join('、') || '无'))
     ].join('\n')).join('\n\n') || '未录入检查项';
   }
-  const value = { results, types, clone, id, empty, newItem, newProblem, locationIds, locationText, hasLocations, clearLocations, parse, validate, stringify, stats, summary, writable, copyForDraft, mergeFoundBy, pack, sameBody, mediaProblem, withMedia, format };
+  const value = { results, types, problemTypeGroups, problemTypeOptions, clone, id, empty, newItem, newProblem, locationIds, locationText, hasLocations, clearLocations, parse, validate, stringify, stats, summary, writable, copyForDraft, mergeFoundBy, pack, sameBody, mediaProblem, withMedia, format };
   if (typeof module !== 'undefined') module.exports = value; else root.InspectionChecklist = value;
 })(typeof window !== 'undefined' ? window : this);

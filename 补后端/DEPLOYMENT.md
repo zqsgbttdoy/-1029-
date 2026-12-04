@@ -1,4 +1,4 @@
-# 监理现场管理系统 — 阿里云服务器部署文档
+# 建筑现场管理系统 — 阿里云服务器部署文档
 
 ---
 
@@ -6,7 +6,7 @@
 
 | 项目 | 内容 |
 |------|------|
-| 项目名称 | 监理现场管理系统（Supervision Site Management System） |
+| 项目名称 | 建筑现场管理系统（Supervision Site Management System） |
 | 项目用途 | 建筑工程监理现场管理，包含监理日记、监理日志、安全日志、通知单、会议纪要、月报等业务模块 |
 | 技术架构 | Spring Boot 3.2.5 + MySQL 8.0 + 纯HTML/CSS/JS前端 |
 | 预计上线时间 | 2026年6月（具体日期待定） |
@@ -45,6 +45,7 @@
 ├── supervision-monthly-report.html # 监理月报
 ├── daily-inspection.html         # 日常巡检
 ├── sideline-inspection.html      # 旁站检查
+├── safety-inspection.html        # 安责险巡检（2026-12-02 新增，仅 PC 端）
 ├── sub-item-database.html        # 分项工程库
 ├── project-ledger.html           # 项目台账
 ├── project-data-upload.html      # 项目资料上传
@@ -52,6 +53,7 @@
 ├── diary-report.html             # 日记报表
 ├── log-statistics.html           # 日志统计
 ├── safety-log-statistics.html    # 安全日志统计
+├── inspection-problem-statistics.html # 日常巡检问题分析（只读）
 ├── message-center.html           # 消息中心
 ├── work-standard-config.html     # 工作标准配置
 ├── permission-settings.html      # 权限设置
@@ -72,11 +74,30 @@
 | 文件 | 说明 | 生成方式 |
 |------|------|---------|
 | `backend/target/supervision-site-management-1.0.0.jar` | 后端可执行JAR包 | `mvn clean package -DskipTests` |
-| 28个HTML文件 | 前端静态页面（含 building-management.html 建筑详情管理） | 直接复制 |
-| `assets/*.js` | 前端公共脚本（含 `datetime-picker.js` 日期时间选择面板） | 与 HTML 一同复制 |
+| 30个HTML文件 | 前端静态页面（含建筑详情管理、日常巡检问题分析、安责险巡检） | 直接复制 |
+| `assets/` 16 个静态资源 | 前端公共脚本与样式（含 `datetime-picker.js` 日期时间选择面板） | 与 HTML 一同复制 |
 
 > 仅前端交互或文案调整（例如旁站起止时间改为点选面板）时，只需覆盖 `assets/` 下相关脚本与对应 HTML，**无需重启后端**；
 > 小程序端改动需在微信开发者工具重新上传并提交体验版，不随 PC 静态文件生效。
+
+### 3.3 日常巡检问题分析发布说明
+
+- 本功能需重新构建并部署后端，同时同步全部 30 个 HTML 和 16 个 `assets/` 静态资源（含新版 `app.js`、`inspection-problem-statistics.js`）。只更新静态页不能启用新 API。
+- 不增加业务表、列或索引，保持 `ddl-auto=validate`；不修改小程序与巡检保存流程（当前全库表数已为 31 张，2026-12-02 起新增 biz_safety_inspection，见 3.4）。
+- 启动时由既有 `AdminPermissionInitializer` 执行 `admin-full-permissions.sql` 幂等增加 `page:inspection-problem-statistics`，完整权限现为 34 项（7 分组＋27 页面，2026-12-02 起含 `page:safety-inspection`）。admin 默认可访问；其他角色必须在权限设置中显式授予此页，且仍需项目读取权限。关闭 admin-bootstrap 的环境应在发布前人工执行同一脚本。
+- `/api/auth/permissions` 仅返回当前登录用户权限；`/api/statistics/inspection-problems/{options,overview,problems,export}` 每次实时校验页面权限、项目及记录可见性。403 不要求重新登录；权限读取失败隐藏入口并提供重试。
+- 默认近30天、最大366天；单请求最多10000候选巡检、100000解析问题、64000000原始 JSON 字符，超限422。损坏的非空清单返回409并给出可见巡检编号；不得静默略过。
+- CSV 为 UTF-8 BOM，支持完整汇总及明细，最多10000数据行和16MiB；超限在下载前拒绝。导出按当时最新数据计算，非页面结果的冻结副本。
+- 整改区固定显示“暂无整改状态数据”，已整改/未整改/整改率不适用；关键词只做词语提及匹配。空间索引差异仅作质量告警，以正文为准，不在读请求重建索引。
+- 发布前须在真实 MySQL8 验证：统计筛选 SQL 与 `EXPLAIN`、`REPEATABLE_READ` 一致性、权限脚本重复执行、`ddl-auto=validate` 启动以及普通角色授权/撤权。H2 回归不替代这一真实引擎验收。
+
+### 3.4 安责险巡检与项目类别发布说明（2026-12-02 合并上线）
+
+- 新增安责险巡检独立问卷模块（4 分类 403 题）：GPS 可选、题目可留空、现场照片必填/隐患照片可选；检查人/客户全屏签字；Excel 导出；Word 服务告知单生成下载与微信发送。新表 `biz_safety_inspection`，新页面 `safety-inspection.html`，全库共 **31 张表**；前端共 **30 个 HTML + 16 个 assets**。
+- 项目类别“监理/安责险”板块隔离：跨类别 projectId 请求返回 400；安责险页项目下拉仅见安责险类别，监理各记录页反向过滤；未设类别旧项目默认监理。
+- 安责险页已纳入角色权限树：新增权限码 `page:safety-inspection`“安责险巡检”，权限共 **34 条（7 分组＋27 页面）**；权限设置页可勾选，无权受管账号侧栏不可见且 API 403，admin 与无角色旧账号放行。
+- 发布包 SQL 共 **5 份**：schema.sql / schema-indexes.sql / schema-field-workflow.sql / schema-safety-inspection.sql / admin-full-permissions.sql。**全新库**走 schema.sql（31 表）+ schema-indexes.sql；**存量库升级**依次执行 schema-field-workflow.sql 与 schema-safety-inspection.sql（后者单独执行不补 project_id 列，project_id/category 由 field-workflow 补），两脚本均幂等可重复执行。
+- 已知边界：小程序端项目选择器未按类别过滤（后端 requireCategory 兜底拒绝跨类别写入返回 400，小程序本批不改）；安责险模块为 PC 端设计。
 
 ---
 
@@ -87,16 +108,18 @@
 | 资源 | 最低要求 | 推荐配置 |
 |------|---------|---------|
 | CPU | 2核 | 2核 |
-| 内存 | 4GB | 4GB |
+| 内存 | 4GB（单机自建 MySQL）；方案 A（外置 RDS）时 2GB + 2G swap 可行 | 4GB |
 | 系统盘 | 40GB | 40GB |
 | 带宽 | 1Mbps | 5Mbps |
+
+> 方案 A（2核2G ECS + 外置 RDS，个人可购 99+99 元/年）：2G swap 必做，JVM 改 `-Xms512m -Xmx1G -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError`，详见 `ALIYUN_DEPLOYMENT.md` 第 6 节。单机自建路径 4GB 下限口径不变。
 
 ### 4.2 软件环境
 
 | 软件 | 版本要求 | 用途 |
 |------|---------|------|
 | JDK | 17+（推荐 Eclipse Temurin 17） | 运行Spring Boot后端 |
-| MySQL | 8.0+ | 数据库 |
+| MySQL | 8.0+ | 数据库（单机自建或阿里云 RDS，方案 A 见 ALIYUN_DEPLOYMENT.md 第 6 节） |
 | Nginx | 1.20+ | 反向代理 + 静态文件服务 |
 
 > 注意：服务器上**不需要**安装 Node.js、Python、Maven。Maven仅在构建时使用，可在本地构建后上传JAR包。
@@ -164,7 +187,7 @@
 | SPRING_DATASOURCE_PASSWORD | 必填 | 数据库密码，禁止 root/123456 等弱密码（会被启动校验拦截） | `<强密码>` |
 | APP_CORS_ALLOWED_ORIGINS | 必填 | 允许跨域来源，逗号分隔的明确域名，**禁止 `*`** | `https://jl.example.com` |
 | APP_DEFAULT_RESET_PASSWORD | 必填 | 管理员重置用户密码时的默认密码，**禁止 123456** | `<非123456的初始密码>` |
-| SPRING_DATASOURCE_URL | 可选 | 数据库连接串，默认 `jdbc:mysql://localhost:3306/supervision_db?...&useSSL=true&serverTimezone=Asia/Shanghai`（生产默认启用 SSL） | 按需覆盖 |
+| SPRING_DATASOURCE_URL | 可选（**使用 RDS 时必填**） | 数据库连接串，默认 `jdbc:mysql://localhost:3306/supervision_db?...&useSSL=true&serverTimezone=Asia/Shanghai`（生产默认启用 SSL）；使用 RDS（方案 A）时必须显式覆盖为 RDS 内网地址 | 按需覆盖 |
 | APP_UPLOAD_DIR | 必填（生产） | 上传文件物理根目录，位于静态站点根目录**之外**（Nginx 不对该目录做 alias 直出，附件统一走受控签名链接）；默认值 `uploads` 仅适用于开发环境 | `/opt/supervision/uploads` |
 | APP_UPLOAD_ALLOWED_EXTENSIONS | 可选 | 上传扩展名白名单（逗号分隔），默认含常见图片/文档/压缩包 | `jpg,jpeg,png,pdf,doc,docx,xls,xlsx` |
 | APP_JWT_EXPIRATION | 可选 | JWT 有效期（毫秒），默认 86400000（24 小时） | `86400000` |
@@ -245,12 +268,13 @@ apt install -y openjdk-17-jdk                           # Ubuntu
 # 验证
 java -version
 
-# 2. 安装 MySQL 8.0
+# 2. 安装 MySQL 8.0（仅单机自建路径；方案 A 用外置 RDS 时跳过本段，
+#    改装 mysql-client：apt install -y mysql-client，或直接 sudo USE_RDS=1 bash aliyun-init.sh）
 yum install -y mysql-server   # CentOS
 # 或
 apt install -y mysql-server   # Ubuntu
 
-# 启动并设置开机自启
+# 启动并设置开机自启（RDS 场景无本机 mysqld，跳过）
 systemctl start mysqld
 systemctl enable mysqld
 
@@ -265,9 +289,9 @@ systemctl enable nginx
 
 ### 第二步：首次建库流程（必须在启动后端之前完成）
 
-> **重要**：生产环境 `ddl-auto=validate`，应用**不会**自动建表，只做实体与表结构一致性校验。首次部署必须先手动依次执行 `schema.sql`（建表 + 初始数据，当前共 **30 张表**，含现场记录工作流三表 biz_project_member / biz_uploaded_file / biz_field_record_event 与建筑空间四表 biz_project_space / biz_space_document / biz_space_document_location / biz_inspection_problem_location）和 `schema-indexes.sql`（复合索引），否则启动直接失败。
+> **重要**：生产环境 `ddl-auto=validate`，应用**不会**自动建表，只做实体与表结构一致性校验。首次部署必须先手动依次执行 `schema.sql`（建表 + 初始数据，当前共 **31 张表**，含现场记录工作流三表 biz_project_member / biz_uploaded_file / biz_field_record_event、建筑空间四表 biz_project_space / biz_space_document / biz_space_document_location / biz_inspection_problem_location 与安责险巡检表 biz_safety_inspection）和 `schema-indexes.sql`（复合索引），否则启动直接失败。
 >
-> **存量库升级**：旧版 21/24 张表的线上库不能重跑 schema.sql，应执行增量迁移脚本 `backend/src/main/resources/schema-field-workflow.sql`（新建三张工作流表与四张建筑空间表，并为四类现场记录表补 request_key/lock_version 等新列），否则 validate 校验失败。
+> **存量库升级**：旧版线上库不能重跑 schema.sql，应**依次执行增量迁移脚本 `backend/src/main/resources/schema-field-workflow.sql` 与 `schema-safety-inspection.sql`**（前者新建三张工作流表与四张建筑空间表、为四类现场记录表补 request_key/lock_version 等新列并补 biz_safety_inspection.project_id 与 biz_project.category；后者建安责险巡检表；后者单独执行不补 project_id 列），两脚本均幂等可重复执行，否则 validate 校验失败。
 
 ```bash
 # 1. 登录 MySQL（root 仅用于建库授权，应用运行使用专用账号）
@@ -559,6 +583,9 @@ ALTER TABLE biz_sideline_inspection ADD INDEX idx_biz_sideline_inspection_projec
 | 8 | 头像上传 | 点击"更换头像"→上传图片→裁剪→保存 | 头像更新成功 |
 | 9 | 个人设置 | 点击"个人设置" | 弹出设置面板，可修改保存 |
 | 10 | 数据统计 | 点击"数据统计"下各模块 | 数据只读可查看 |
+| 11 | 安责险巡检全流程 | 选安责险类别项目→四分类问卷作答→现场照片必填/GPS 选填/题目可留空→检查人全屏签字→提交→客户签字→Excel 导出/服务告知单 docx 下载与微信发送 | 各环节正常 |
+| 12 | 项目类别隔离 | 跨类别 projectId 请求；安责险页与监理各记录页项目下拉 | 跨类别返回 400；下拉按类别过滤；未设类别旧项目默认监理 |
+| 13 | 安责险页面按角色授权 | 权限设置页勾选/取消“安责险巡检”（page:safety-inspection）后用受管账号验证 | 无权侧栏不可见且 API 403；admin 与无角色旧账号放行 |
 
 ---
 
@@ -570,7 +597,7 @@ ALTER TABLE biz_sideline_inspection ADD INDEX idx_biz_sideline_inspection_projec
 |------|---------|------|
 | 后端异常 | 回退JAR包 | 替换JAR文件 → 重启服务 |
 | 前端异常 | 回退HTML文件 | 替换HTML文件 → 无需重启 |
-| 数据库异常 | 恢复数据库备份 | `mysql -u root -p supervision_db < backup.sql` |
+| 数据库异常 | 恢复数据库备份 | `mysql -u root -p supervision_db < backup.sql`；RDS 场景改用 `mysql -h <RDS内网地址> -u <高权限账号> -p supervision_db < backup.sql`（RDS 无本机 root，需控制台创建的高权限账号，恢复涉及 DDL） |
 | Nginx异常 | 回退配置 | 替换conf文件 → `nginx -s reload` |
 
 ### 11.2 回滚操作步骤
@@ -615,7 +642,7 @@ mysqldump -u root -p supervision_db > /opt/supervision/backup/db_$(date +%Y%m%d_
 |------|---------|---------|
 | 页面无法访问 | `systemctl status supervision` | 检查后端是否启动 |
 | prod 启动失败 | 查看启动日志中 ProductionSafetyValidator 的提示 | 按提示补齐/修正必填环境变量（密钥长度、弱密码、CORS 等） |
-| 启动报 validate 失败 | 日志含 Schema-validation 错误 | 首次部署先执行 schema.sql（30 张表）；存量库升级执行 schema-field-workflow.sql 增量脚本 |
+| 启动报 validate 失败 | 日志含 Schema-validation 错误 | 首次部署先执行 schema.sql（31 张表）；存量库升级依次执行 schema-field-workflow.sql 与 schema-safety-inspection.sql 两份增量脚本（均幂等） |
 | API返回404 | `curl http://localhost:8080/api/users` | 检查context-path配置 |
 | 数据库连接失败 | 查看app.log中的错误信息 | 检查MySQL是否启动、环境变量账号密码是否正确 |
 | Nginx 502 Bad Gateway | `curl http://localhost:8080/api/users` | 后端未启动，先启动后端 |

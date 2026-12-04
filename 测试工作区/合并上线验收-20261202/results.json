@@ -1,0 +1,49 @@
+{
+  "task": "Task #6 浏览器 E2E：安责险两套验收与类别权限专项（合并上线验收-20261202）",
+  "date": "2026-12-02",
+  "candidateJar": "测试工作区/third-party-20261120/runs/1796189302124/build/supervision-site-management-1.0.0.jar",
+  "jarSha256": "78BDB094582C854622959D8C1BEDB21E726B19EA81E768835DCBCD6685938AEC",
+  "launchMode": "java -jar 候选jar直启, e2e profile, H2 内存库(mergeacceptA/B), e2e-static-server 静态根 补后端/, Edge headless CDP",
+  "isolatedPorts": { "A": [18240, 18241, 19340], "B": [18340, 18341, 19440] },
+  "overall": "PASS",
+  "suites": {
+    "suite1_安责险巡检验收20261201问卷闭环": {
+      "status": "PASS", "passed": 35, "total": 35,
+      "note": "旧基线31项适配至合并契约后35项：提交须projectId+现场照片+检查人全屏签字；导出由客户端CSV改为服务端XLSX(PK头校验)；新增详情图片签名链接实载断言。适配仅改测试工作区副本。",
+      "evidence": ["suite1/results.json", "suite1/run.out.txt", "suite1/01-分类首页.png", "suite1/02-提交详情.png", "suite1/03-移动端问卷.png", "suite1/04-清理后首页.png"]
+    },
+    "suite2_安责险优化验收20261202签字告知单": {
+      "status": "PASS", "passed": 10, "total": 10,
+      "note": "原样复跑：检查人全屏签字/空白拦截/提交/Excel下载/告知单DOCX/客户签字/微信分享桩/移动端签字。另 check.cjs DOM桩 PASS。",
+      "evidence": ["suite2/results.json", "suite2/run.out.txt", "suite2/check.out.txt", "suite2/安责险服务告知单-浏览器验收.docx", "suite2/01-检查人全屏签字.png", "suite2/02-客户全屏签字.png", "suite2/03-移动端签字.png"]
+    },
+    "probe3_类别隔离与权限专项": {
+      "status": "PASS", "passed": 18, "total": 18,
+      "coverage": "①安责险页下拉仅安责险项目 ②监理五页(日记/巡检/安全日志/通知单/联系单)反向过滤 ③跨类别projectId创建/查询8端点全400且提示类别 ④受管账号无权时侧栏隐藏+5端点403,授权后可见可用 ⑤admin与无角色旧账号放行 ⑥未设类别旧项目默认监理",
+      "note": "首轮17/18唯一FAIL为探针自身传参:DELETE X-Record-Version 误传业务version(不存在→header 'undefined'→Spring 400),改用lockVersion后18/18。非产品缺陷。",
+      "evidence": ["results-probe.json", "probe-rerun-out.txt", "probe-01-安责险项目下拉.png", "probe-02-监理日记项目下拉.png", "probe-03-日常巡检项目下拉.png", "probe-04-安全日志项目下拉.png", "probe-05-通知单项目下拉.png", "probe-06-联系单项目下拉.png", "probe-07-无权账号侧栏.png", "probe-08-授权后安责险页.png"]
+    },
+    "smoke4_核心监理流程真实浏览器冒烟": {
+      "status": "PASS", "passed": 13, "total": 13,
+      "flow": "登录→仪表盘(27菜单+统计卡)→项目台账→日常巡检新建草稿+编辑保存(服务端内容核验)→监理日记新建草稿→安全日志→通知单列表→操作日志(155行)→退出确认弹窗→重定向login.html",
+      "errorBudget": { "consoleErrors": 0, "unexpectedHttpErrors": 0 },
+      "note": "首轮出现的6个401为上一轮探针残留会话(用户已删)触发login.html自动跳首页的噪声,属预期鉴权守卫;清session后复跑0噪声。证据: smoke-out.txt(首轮) vs smoke-out3.txt(终轮)。",
+      "evidence": ["results-smoke.json", "smoke-out3.txt", "smoke-02-仪表盘.png", "smoke-03-项目台账.png", "smoke-04-日常巡检草稿.png", "smoke-05-日常巡检编辑保存.png", "smoke-06-监理日记草稿.png", "smoke-07-安全日志.png", "smoke-08-通知单列表.png", "smoke-09-操作日志.png", "smoke-10-退出重定向.png"]
+    }
+  },
+  "productDefects": [],
+  "observations": [
+    "app.js protectImages 将 /api/uploads/ 原始img重写为签名链接前,首次原始请求产生良性401资源噪声;图片经签名URL实际加载成功(naturalWidth>0)。架构性既有行为,非本轮回归。",
+    "项目软删后其下记录脱离列表可见域,admin直接GET返回403无权访问该项目(H2隔离库内观察,随实例销毁);记录清理须先删记录再删项目。",
+    "FieldRecord DELETE/PUT/submit 并发契约校验 lockVersion(缺头428/不匹配409),业务version字段不适用;POST须Idempotency-Key(16-100位)。旧探针基线需按此适配。"
+  ],
+  "cleanup": {
+    "method": "cleanup-isolated.ps1 按 run-info-A/B.json PID 逐一核验进程名+命令行身份后 taskkill /T /F(含Edge子进程树),未触碰他人进程",
+    "killed": { "A": { "java": 14748, "node": 16340, "msedge": 14704 }, "B": { "java": 14056, "node": 11888, "msedge": 2204 } },
+    "isolatedPortsAfter": "18240/18241/19340/18340/18341/19440 全部无 LISTENING 残留",
+    "officialPortsAfter": { "8080": "LISTENING pid=2560(与预检基线一致)", "8081": "LISTENING pid=5972(与预检基线一致)" },
+    "probeAndSmokeData": "探针/冒烟自造数据均已API清理(全200);残留仅存在于已销毁的H2内存库"
+  },
+  "constraintsCompliance": "未改任何产品源码/SQL/部署文档;未触碰正式8080/8081与正式数据目录;未运行harness prepare/assemble-release/pack-handover/打包发布.bat;未覆盖dist与历史交接包;仅改测试工作区内脚本副本",
+  "log": "logs/merge-release-browser-20261202.log"
+}

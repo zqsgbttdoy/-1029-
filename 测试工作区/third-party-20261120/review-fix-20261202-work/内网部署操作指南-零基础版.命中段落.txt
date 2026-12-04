@@ -1,0 +1,13 @@
+[P84] ❌ 安装时提示权限不足：右键安装包 →"以管理员身份运行"；或让公司网管协助。
+[P141] SOURCE E:/希地工作/trae 文件保存/完整版-监理 - qoder/补后端/backend/src/main/resources/schema-indexes.sql;
+[P143] ℹ️ 说明：`schema.sql` 已包含系统全部 30 张表（含现场记录工作流所需的列，以及建筑详情管理的 4 张空间表）。 resources 目录下另有 `schema-field-workflow.sql` 与 `schema-project-spaces.sql`，那是给"老库升级"用的迁移脚本，全新安装不需要执行它们（见下方"老库升级"）。
+[P148] ✅ 成功判据：`SHOW TABLES` 列出 30 张表；`sys_user` 能看到 admin、王总监等种子用户且中文不乱码。
+[P151] 老库升级（全新安装跳过本段）：若这台电脑已跑过旧版系统、库里已有真实数据，不要重跑 `schema.sql`；停止服务后由数据库管理员依次执行（输入 root 密码；已执行过的脚本跳过）：
+[P152] SOURCE E:/希地工作/trae 文件保存/完整版-监理 - qoder/补后端/backend/src/main/resources/schema-field-workflow.sql;
+[P153] SOURCE E:/希地工作/trae 文件保存/完整版-监理 - qoder/补后端/backend/src/main/resources/schema-project-spaces.sql;
+[P154] `schema-project-spaces.sql` 为建筑详情管理新增 4 张空间表（`biz_project_space`、`biz_space_document`、`biz_space_document_location`、`biz_inspection_problem_location`），不改动已有业务表数据。升级后重启服务；若启动报 `Schema-validation: missing table`，说明有脚本漏执行。
+[P214] 新版在侧栏「项目管理」组新增 建筑详情管理（项目台账下方），无需额外安装或配置；admin 自动拥有权限，普通角色需在「权限设置」中勾选。
+[P219] 数据库：全新安装第 3 步的 30 张表已含 4 张空间表；老库按第 3 步"老库升级"执行 `schema-project-spaces.sql`。
+[P241] 以后怎么升级到阿里云？
+[P254] 第 3 步 SQL 没导完（不足 30 张表），或老库漏跑升级脚本
+[P255] 回到第 3 步补齐 SOURCE；老库补跑 `schema-project-spaces.sql`

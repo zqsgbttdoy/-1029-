@@ -40,6 +40,8 @@ class SupervisionNoticeServiceTest {
     @Mock private SupervisionDiaryRepository supervisionDiaryRepository;
     @Mock private SubItemDatabaseRepository subItemDatabaseRepository;
     @Mock private UserRepository userRepository;
+    // 新增页面权限守卫依赖；单测中默认放行，真实权限边界由 MinimumPrivilegeRegressionTest 覆盖。
+    @Mock private com.supervision.service.PagePermissionService pagePermissions;
 
     @org.junit.jupiter.api.BeforeEach
     void identity() {
@@ -56,7 +58,7 @@ class SupervisionNoticeServiceTest {
 
     @Test
     void deniedProjectCannotCreate() {
-        doThrow(new BusinessException(403, "无项目权限")).when(access).requireRead(1L);
+        doThrow(new BusinessException(403, "无项目权限")).when(access).requireCategory(1L, "监理");
         assertThrows(BusinessException.class, () -> supervisionNoticeService.create(buildNoticeDTO()));
         verifyNoInteractions(supervisionNoticeRepository, attachmentAccess);
     }
@@ -296,6 +298,7 @@ class SupervisionNoticeServiceTest {
     @DisplayName("更新通知单 - 新code与自身原code相同允许更新")
     void testUpdateWithSameCode() {
         SupervisionNotice existing = buildExistingNotice();
+        existing.setStatus("draft"); // 草稿才可改标题；已下发原件冻结另见 issuedOriginalIsFrozen
         when(supervisionNoticeRepository.findById(1L)).thenReturn(Optional.of(existing));
         when(supervisionNoticeRepository.save(any(SupervisionNotice.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -458,5 +461,41 @@ class SupervisionNoticeServiceTest {
 
         assertNull(result.getRelatedDiaryId());
         verify(supervisionDiaryRepository, never()).findById(anyLong());
+    }
+
+    @Test
+    @DisplayName("更新通知单 - 已下发原件标题与附件冻结（409，对应 D-TP05）")
+    void issuedOriginalIsFrozen() {
+        SupervisionNotice existing = buildExistingNotice();
+        when(supervisionNoticeRepository.findById(1L)).thenReturn(Optional.of(existing));
+
+        SupervisionNoticeDTO titleChange = buildNoticeDTO();
+        titleChange.setTitle("替换原件标题");
+        assertEquals(409, assertThrows(BusinessException.class, () -> supervisionNoticeService.update(1L, titleChange)).getCode());
+
+        SupervisionNoticeDTO attachmentChange = buildNoticeDTO();
+        attachmentChange.setAttachments("[{\"url\":\"/uploads/replaced.txt\",\"name\":\"replaced.txt\"}]");
+        assertEquals(409, assertThrows(BusinessException.class, () -> supervisionNoticeService.update(1L, attachmentChange)).getCode());
+        verify(supervisionNoticeRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("更新通知单 - 已回复可进入验证，仅允许追加验证留痕附件")
+    void respondedCanVerifyAndAppendVerifyEvidence() {
+        SupervisionNotice existing = buildExistingNotice();
+        existing.setStatus("responded");
+        existing.setAttachments("[{\"url\":\"/uploads/original.txt\",\"name\":\"original.txt\",\"source\":\"\"}]");
+        when(supervisionNoticeRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(supervisionNoticeRepository.save(any(SupervisionNotice.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        SupervisionNoticeDTO dto = buildNoticeDTO();
+        dto.setStatus("verified");
+        dto.setAttachments("[{\"url\":\"/uploads/original.txt\",\"name\":\"original.txt\",\"source\":\"\"},{\"url\":\"/uploads/verify.txt\",\"name\":\"verify.txt\",\"source\":\"verify\"}]");
+
+        SupervisionNotice result = supervisionNoticeService.update(1L, dto);
+
+        assertEquals("verified", result.getStatus());
+        assertTrue(result.getAttachments().contains("original.txt"));
+        assertTrue(result.getAttachments().contains("verify.txt"));
     }
 }

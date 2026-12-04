@@ -1,0 +1,335 @@
+{
+  "total": 31,
+  "failed": 0,
+  "businessPages": [
+    "building-management.html",
+    "daily-inspection.html",
+    "department-management.html",
+    "diary-report.html",
+    "diary-statistics.html",
+    "index.html",
+    "inspection-problem-statistics.html",
+    "log-statistics.html",
+    "meeting-minutes.html",
+    "message-center.html",
+    "operation-log.html",
+    "permission-settings.html",
+    "personnel-management.html",
+    "process-management.html",
+    "project-data-upload.html",
+    "project-ledger.html",
+    "safety-inspection.html",
+    "safety-log-statistics.html",
+    "safety-log.html",
+    "sideline-inspection.html",
+    "sub-item-database.html",
+    "supervision-diary.html",
+    "supervision-log.html",
+    "supervision-monthly-report.html",
+    "supervision-notice.html",
+    "work-contact.html",
+    "work-standard-config.html"
+  ],
+  "results": [
+    {
+      "name": "菜单存在且可见: building-management.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: daily-inspection.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: department-management.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: diary-report.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: diary-statistics.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: index.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": false
+      }
+    },
+    {
+      "name": "菜单存在且可见: inspection-problem-statistics.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: log-statistics.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: meeting-minutes.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: message-center.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: operation-log.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: permission-settings.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: personnel-management.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: process-management.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: project-data-upload.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: project-ledger.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: safety-inspection.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": false
+      }
+    },
+    {
+      "name": "菜单存在且可见: safety-log-statistics.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: safety-log.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: sideline-inspection.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: sub-item-database.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: supervision-diary.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: supervision-log.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: supervision-monthly-report.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: supervision-notice.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: work-contact.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "菜单存在且可见: work-standard-config.html",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": true
+      }
+    },
+    {
+      "name": "项目台账强制刷新后菜单仍存在",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "点击安责险菜单可进入巡检页",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "仪表盘强制刷新后菜单不重复",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": false
+      }
+    },
+    {
+      "name": "手机刷新后展开菜单可见安责险入口",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "visible": true,
+        "text": "🛡️ 安责险巡检",
+        "injected": false
+      }
+    }
+  ]
+}

@@ -205,7 +205,8 @@ class SafetyLogExportIntegrationTest {
     }
 
     void updateLog(long logId, long projectId, String code, String status) throws Exception {
-        call(adminToken, put("/safety-logs/" + logId).contentType(APPLICATION_JSON)
+        long version = call(adminToken, get("/safety-logs/" + logId), 200).path("lockVersion").asLong();
+        call(adminToken, put("/safety-logs/" + logId).header("X-Record-Version", version).contentType(APPLICATION_JSON)
                 .content(json.writeValueAsString(logBody(projectId, code, status))), 200);
     }
 

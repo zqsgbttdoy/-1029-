@@ -1,7 +1,7 @@
 {
   "generatedAt": "2026-07-30T06:49:19.193Z",
   "system": {
-    "name": "监理现场管理系统",
+    "name": "建筑现场管理系统",
     "version": "1.0.0",
     "backendPackage": "com.supervision"
   },
@@ -3264,107 +3264,107 @@
   "pages": [
     {
       "fileName": "daily-inspection.html",
-      "title": "监理现场管理系统 - 日常巡检"
+      "title": "建筑现场管理系统 - 日常巡检"
     },
     {
       "fileName": "department-management.html",
-      "title": "监理现场管理系统 - 部门管理"
+      "title": "建筑现场管理系统 - 部门管理"
     },
     {
       "fileName": "diary-report.html",
-      "title": "监理现场管理系统 - 日记报表"
+      "title": "建筑现场管理系统 - 日记报表"
     },
     {
       "fileName": "diary-statistics.html",
-      "title": "监理现场管理系统 - 日记统计"
+      "title": "建筑现场管理系统 - 日记统计"
     },
     {
       "fileName": "index.html",
-      "title": "监理现场管理系统 - 仪表盘"
+      "title": "建筑现场管理系统 - 仪表盘"
     },
     {
       "fileName": "log-statistics.html",
-      "title": "监理现场管理系统 - 日志统计"
+      "title": "建筑现场管理系统 - 日志统计"
     },
     {
       "fileName": "login.html",
-      "title": "登录 - 监理现场管理系统"
+      "title": "登录 - 建筑现场管理系统"
     },
     {
       "fileName": "meeting-minutes.html",
-      "title": "监理现场管理系统 - 会议纪要"
+      "title": "建筑现场管理系统 - 会议纪要"
     },
     {
       "fileName": "message-center.html",
-      "title": "监理现场管理系统 - 消息中心"
+      "title": "建筑现场管理系统 - 消息中心"
     },
     {
       "fileName": "operation-log.html",
-      "title": "监理现场管理系统 - 操作日志"
+      "title": "建筑现场管理系统 - 操作日志"
     },
     {
       "fileName": "permission-settings.html",
-      "title": "监理现场管理系统 - 权限设置"
+      "title": "建筑现场管理系统 - 权限设置"
     },
     {
       "fileName": "personnel-management.html",
-      "title": "监理现场管理系统 - 人员管理"
+      "title": "建筑现场管理系统 - 人员管理"
     },
     {
       "fileName": "process-management.html",
-      "title": "监理现场管理系统 - 流程管理"
+      "title": "建筑现场管理系统 - 流程管理"
     },
     {
       "fileName": "project-data-upload.html",
-      "title": "监理现场管理系统 - 工程资料上传"
+      "title": "建筑现场管理系统 - 工程资料上传"
     },
     {
       "fileName": "project-ledger.html",
-      "title": "监理现场管理系统 - 项目台账"
+      "title": "建筑现场管理系统 - 项目台账"
     },
     {
       "fileName": "safety-log-statistics.html",
-      "title": "监理现场管理系统 - 安全日志统计"
+      "title": "建筑现场管理系统 - 安全日志统计"
     },
     {
       "fileName": "safety-log.html",
-      "title": "监理现场管理系统 - 监理安全日志"
+      "title": "建筑现场管理系统 - 监理安全日志"
     },
     {
       "fileName": "sideline-inspection.html",
-      "title": "监理现场管理系统 - 旁站"
+      "title": "建筑现场管理系统 - 旁站"
     },
     {
       "fileName": "sub-item-database.html",
-      "title": "监理现场管理系统 - 工程资料目录设置"
+      "title": "建筑现场管理系统 - 工程资料目录设置"
     },
     {
       "fileName": "supervision-diary.html",
-      "title": "监理现场管理系统 - 监理日记"
+      "title": "建筑现场管理系统 - 监理日记"
     },
     {
       "fileName": "supervision-log.html",
-      "title": "监理现场管理系统 - 监理日志"
+      "title": "建筑现场管理系统 - 监理日志"
     },
     {
       "fileName": "supervision-monthly-report.html",
-      "title": "监理现场管理系统 - 监理月报"
+      "title": "建筑现场管理系统 - 监理月报"
     },
     {
       "fileName": "supervision-notice.html",
-      "title": "监理现场管理系统 - 监理通知单"
+      "title": "建筑现场管理系统 - 监理通知单"
     },
     {
       "fileName": "welcome.html",
-      "title": "监理现场管理系统 · 系统导览"
+      "title": "建筑现场管理系统 · 系统导览"
     },
     {
       "fileName": "work-contact.html",
-      "title": "监理现场管理系统 - 工作联系单"
+      "title": "建筑现场管理系统 - 工作联系单"
     },
     {
       "fileName": "work-standard-config.html",
-      "title": "监理现场管理系统 - 工作标准配置"
+      "title": "建筑现场管理系统 - 工作标准配置"
     }
   ]
 }

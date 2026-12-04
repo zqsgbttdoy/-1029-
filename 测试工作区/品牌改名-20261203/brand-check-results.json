@@ -1,0 +1,42 @@
+{
+  "passed": 5,
+  "total": 5,
+  "results": [
+    {
+      "name": "30个HTML页面均无旧系统名",
+      "ok": true,
+      "detail": {
+        "files": 30,
+        "oldHits": []
+      }
+    },
+    {
+      "name": "30个HTML页面标题均为新系统名",
+      "ok": true,
+      "detail": {
+        "missing": []
+      }
+    },
+    {
+      "name": "登录页/侧边栏/欢迎页品牌均为新系统名",
+      "ok": true,
+      "detail": {
+        "missing": []
+      }
+    },
+    {
+      "name": "前端JS与启停脚本无旧系统名",
+      "ok": true,
+      "detail": {
+        "oldHits": []
+      }
+    },
+    {
+      "name": "5份当前交付Office文档内容与压缩包完整",
+      "ok": true,
+      "detail": {
+        "errors": []
+      }
+    }
+  ]
+}

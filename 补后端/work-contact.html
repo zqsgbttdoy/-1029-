@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>监理现场管理系统 - 工作联系单</title>
+    <title>建筑现场管理系统 - 工作联系单</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background: #F0F5FF; color: #1F2937; display: flex; min-height: 100vh; }
@@ -142,14 +142,27 @@
         .attachment-item { align-items: flex-start; }
         .att-dir-tags { margin-top: 10px; }
         .att-dir-tag { cursor: pointer; }
+        @media (max-width: 768px) {
+            body.work-contact-page .table-container { overflow: visible; }
+            body.work-contact-page .table-container table,
+            body.work-contact-page .table-container tbody { display: block; width: 100%; }
+            body.work-contact-page .table-container thead { display: none; }
+            body.work-contact-page .table-container tbody tr { display: block; margin-bottom: 12px; padding: 12px; border: 1px solid #E5E7EB; border-radius: 8px; }
+            body.work-contact-page .table-container td { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 6px 0; border: 0; }
+            body.work-contact-page .table-container td::before { content: attr(data-label); flex: 0 0 auto; color: #6B7280; font-size: 12px; }
+            body.work-contact-page .table-container td:last-child { display: block; }
+            body.work-contact-page .table-container td:last-child::before { display: block; margin-bottom: 6px; }
+            body.work-contact-page .table-container .actions { flex-direction: row; flex-wrap: wrap; }
+            body.work-contact-page .table-container .actions .btn { width: auto; }
+        }
     </style>
     <script src="assets/app.js"></script>
     <link rel="stylesheet" href="assets/style.css">
     <link rel="stylesheet" href="assets/responsive.css">
 </head>
-<body>
+<body class="work-contact-page">
     <div class="sidebar">
-        <div class="sidebar-logo"><h2>监理现场管理系统</h2></div>
+        <div class="sidebar-logo"><h2>建筑现场管理系统</h2></div>
         <div class="menu-group"><a class="menu-item" href="index.html"><span class="icon">📊</span> 仪表盘</a></div>
         <div class="menu-group"><div class="menu-group-title">项目管理</div><a class="menu-item" href="project-ledger.html"><span class="icon">📁</span> 项目台账</a><a class="menu-item" href="building-management.html"><span class="icon">▥</span> 建筑详情管理</a></div>
         <div class="menu-group">
@@ -165,7 +178,7 @@
             <a class="menu-item" href="supervision-monthly-report.html"><span class="icon">📊</span> 监理月报</a>
         </div>
         <div class="menu-group"><div class="menu-group-title">项目资料</div><a class="menu-item" href="sub-item-database.html"><span class="icon">🗄️</span> 工程资料目录设置</a><a class="menu-item" href="project-data-upload.html"><span class="icon">📤</span> 工程资料上传</a></div>
-        <div class="menu-group"><div class="menu-group-title">数据统计</div><a class="menu-item" href="diary-statistics.html"><span class="icon">📈</span> 日记统计</a><a class="menu-item" href="diary-report.html"><span class="icon">📑</span> 日记报表</a><a class="menu-item" href="log-statistics.html"><span class="icon">📊</span> 日志统计</a><a class="menu-item" href="safety-log-statistics.html"><span class="icon">🛡️</span> 安全日志统计</a></div>
+        <div class="menu-group"><div class="menu-group-title">数据统计</div><a class="menu-item" href="diary-statistics.html"><span class="icon">📈</span> 日记统计</a><a class="menu-item" href="diary-report.html"><span class="icon">📑</span> 日记报表</a><a class="menu-item" href="log-statistics.html"><span class="icon">📊</span> 日志统计</a><a class="menu-item" href="safety-log-statistics.html"><span class="icon">🛡️</span> 安全日志统计</a><a class="menu-item" href="inspection-problem-statistics.html" data-permission="page:inspection-problem-statistics" hidden style="display:none"><span class="icon">📉</span> 日常巡检问题分析</a></div>
         <div class="menu-group"><div class="menu-group-title">团队管理</div><a class="menu-item" href="department-management.html"><span class="icon">🏢</span> 部门管理</a><a class="menu-item" href="personnel-management.html"><span class="icon">👥</span> 人员管理</a><a class="menu-item" href="permission-settings.html"><span class="icon">🔐</span> 权限设置</a><a class="menu-item" href="process-management.html"><span class="icon">🔄</span> 流程管理</a></div>
         <div class="menu-group"><div class="menu-group-title">系统设置</div><a class="menu-item" href="operation-log.html"><span class="icon">📜</span> 操作日志</a><a class="menu-item" href="message-center.html"><span class="icon">🔔</span> 消息中心</a><a class="menu-item" href="work-standard-config.html"><span class="icon">⚙️</span> 工作标准配置</a></div>
     </div>
@@ -290,9 +303,9 @@
             <div class="modal-body">
                 <div style="background:#F8FAFC;padding:12px;border-radius:6px;margin-bottom:16px;">
                     <div style="font-size:12px;color:#6B7280;">联系单编号</div>
-                    <div style="font-size:14px;font-weight:500;">LX-2026-008</div>
+                    <div id="replyContactCode" style="font-size:14px;font-weight:500;">—</div>
                 </div>
-                <div class="form-group"><label>回复内容</label><textarea class="form-control" placeholder="请输入回复内容"></textarea></div>
+                <div class="form-group"><label>回复内容</label><textarea id="replyContent" class="form-control" placeholder="请输入回复内容"></textarea></div>
                 <div class="upload-section">
                     <h5>📷 回复照片</h5>
                     <div class="photo-grid" id="replyPhotoGrid">
@@ -301,7 +314,7 @@
                     <input type="file" id="replyPhotoInput" accept="image/*" multiple style="display:none" onchange="handleReplyPhoto(this)">
                 </div>
                 <div class="upload-section" style="margin-top:16px;">
-                    <h5>📎 回复附件 <span class="required">*</span></h5>
+                    <h5>📎 回复附件 <span style="font-weight:400;font-size:11px;color:#9CA3AF;">（可选）</span></h5>
                     <div class="attachment-list" id="replyAttachmentList">
                         <div style="font-size:12px;color:#9CA3AF;margin-bottom:8px;" id="replyAttTip">暂无附件</div>
                     </div>
@@ -406,7 +419,11 @@
                 sender: currentUser || '—',
                 receiver: r.title || '',
                 sendDate: (r.contactDate || '').slice(0, 10),
+                deadlineDate: (r.deadlineDate || '').slice(0, 10),
+                replyContent: r.replyContent || '',
+                replyDate: (r.replyDate || '').slice(0, 10),
                 content: r.content || '',
+                photos: parseArr(r.photos),
                 attachments: parseArr(r.attachments),
                 status: r.status || 'draft'
             };
@@ -414,13 +431,13 @@
         function loadProjects() {
             if (!window.App || !App.apiGetPage) return Promise.resolve();
             return App.apiGetPage('/projects', { pageNum: 1, pageSize: 200 }).then(function (page) {
-                var list = (page && page.list) || [];
+                var list = ((page && page.list) || []).filter(function (p) { return !p.category || p.category === '监理'; });
                 list.forEach(function (p) { projectsMap[p.id] = p.name; });
                 var opts = list.map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + '</option>'; }).join('');
                 var ps = document.getElementById('projectSelect');
                 if (ps) ps.innerHTML = '<option value="">请选择项目</option>' + opts;
                 var pf = document.getElementById('projectFilter');
-                if (pf) pf.innerHTML = '<option value="">全部项目</option>' + opts;
+                if (pf) pf.innerHTML = '<option value="">全部监理项目</option>' + opts;
             }).catch(function () { });
         }
 
@@ -465,7 +482,7 @@
                     var actionsHtml = '';
                     if (item.status === 'draft') {
                         actionsHtml = '<button class="btn btn-outline btn-sm" onclick="openEditModal(' + item.id + ')">编辑</button><button class="btn btn-danger btn-sm" onclick="confirmDelete(' + item.id + ')">删除</button>';
-                    } else if (item.status === 'overdue') {
+                    } else if (item.status === 'sent' || item.status === 'overdue') {
                         actionsHtml = '<button class="btn btn-outline btn-sm" onclick="viewDetail(' + item.id + ')">查看</button><button class="btn btn-outline btn-sm" onclick="reply(' + item.id + ')">回复</button>';
                     } else if (item.status === 'replied') {
                         actionsHtml = '<button class="btn btn-outline btn-sm" onclick="viewDetail(' + item.id + ')">查看</button><button class="btn btn-success btn-sm" onclick="verify(' + item.id + ')">验证</button>';
@@ -473,13 +490,13 @@
                         actionsHtml = '<button class="btn btn-outline btn-sm" onclick="viewDetail(' + item.id + ')">查看</button>';
                     }
                     html += '<tr data-status="' + item.status + '">' +
-                        '<td style="' + codeStyle + '">' + esc(item.code) + '</td>' +
-                        '<td>' + esc(item.project) + '</td>' +
-                        '<td>' + esc(item.sender) + '</td>' +
-                        '<td>' + esc(item.receiver) + '</td>' +
-                        '<td>' + sendDateText + '</td>' +
-                        '<td><span class="status-tag ' + s.cls + '">' + s.text + '</span></td>' +
-                        '<td><div class="actions">' + actionsHtml + '</div></td>' +
+                        '<td data-label="联系单编号" style="' + codeStyle + '">' + esc(item.code) + '</td>' +
+                        '<td data-label="所属项目">' + esc(item.project) + '</td>' +
+                        '<td data-label="发送方">' + esc(item.sender) + '</td>' +
+                        '<td data-label="接收单位">' + esc(item.receiver) + '</td>' +
+                        '<td data-label="发送日期">' + sendDateText + '</td>' +
+                        '<td data-label="状态"><span class="status-tag ' + s.cls + '">' + s.text + '</span></td>' +
+                        '<td data-label="操作"><div class="actions">' + actionsHtml + '</div></td>' +
                         '</tr>';
                 }
                 tbody.innerHTML = html || '<tr data-app-placeholder="1"><td colspan="7" style="text-align:center;color:#9CA3AF;padding:40px;">暂无数据</td></tr>';
@@ -531,6 +548,7 @@
                 setVal('contactCode', rec.code);
                 setVal('receiverUnit', rec.receiver);
                 setVal('contactContent', rec.content);
+                setVal('deadlineDate', rec.deadlineDate);
                 setVal('sendDate', rec.sendDate || new Date().toISOString().split('T')[0]);
                 var ps = document.getElementById('projectSelect'); if (ps && rec.projectId) ps.value = rec.projectId;
             }
@@ -559,34 +577,58 @@
                 '<div><span style="font-size:12px;color:#9CA3AF;">所属项目</span><div style="font-size:14px;margin-top:4px;">' + esc(rec.project) + '</div></div>' +
                 '<div><span style="font-size:12px;color:#9CA3AF;">接收单位</span><div style="font-size:14px;margin-top:4px;">' + esc(rec.receiver) + '</div></div>' +
                 '<div><span style="font-size:12px;color:#9CA3AF;">发送日期</span><div style="font-size:14px;margin-top:4px;">' + esc(rec.sendDate || '—') + '</div></div>' +
+                '<div><span style="font-size:12px;color:#9CA3AF;">回复截止日期</span><div style="font-size:14px;margin-top:4px;color:#D97706;">' + esc(rec.deadlineDate || '—') + '</div></div>' +
                 '<div><span style="font-size:12px;color:#9CA3AF;">状态</span><div style="margin-top:4px;"><span class="status-tag">' + esc(st) + '</span></div></div>' +
                 '</div>' +
                 '<div style="margin-top:20px;padding-top:16px;border-top:1px solid #F3F4F6;"><h4 style="font-size:14px;font-weight:600;color:#1E3A5F;margin-bottom:8px;">联系内容</h4><div style="font-size:13px;color:#374151;line-height:1.8;background:#F8FAFC;padding:12px;border-radius:6px;white-space:pre-wrap;">' + (rec.content ? esc(rec.content) : '（未填写）') + '</div></div>' +
-                '<div style="margin-top:16px;padding-top:16px;border-top:1px solid #F3F4F6;"><h4 style="font-size:14px;font-weight:600;color:#1E3A5F;margin-bottom:8px;">附件</h4>';
-            var atts = rec.attachments || [];
-            if (!atts.length) {
-                html += '<div style="font-size:12px;color:#9CA3AF;">无附件</div>';
-            } else {
-                html += '<div style="display:flex;flex-direction:column;gap:6px;">';
-                atts.forEach(function (a) {
+                (rec.replyContent ? '<div style="margin-top:16px;padding-top:16px;border-top:1px solid #F3F4F6;"><h4 style="font-size:14px;font-weight:600;color:#1E3A5F;margin-bottom:8px;">回复内容</h4><div style="font-size:12px;color:#6B7280;margin-bottom:8px;">回复日期：' + esc(rec.replyDate || '—') + '</div><div style="font-size:13px;color:#374151;line-height:1.8;background:#F8FAFC;padding:12px;border-radius:6px;white-space:pre-wrap;">' + esc(rec.replyContent) + '</div></div>' : '');
+            var renderFiles = function (list, emptyText) {
+                list = list || [];
+                if (!list.length) return '<div style="font-size:12px;color:#9CA3AF;">' + emptyText + '</div>';
+                var out = '<div style="display:flex;flex-direction:column;gap:6px;">';
+                list.forEach(function (a) {
                     var dirs = ((a && a.dirs) || []).filter(Boolean);
                     var dirHtml = dirs.length ? '<div style="font-size:11px;color:#2563EB;margin-top:2px;">目录：' + dirs.map(function (d) { return esc(d); }).join('；') + '</div>' : '';
-                    html += '<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:#F8FAFC;border-radius:6px;">' +
-                        '<div style="width:28px;height:28px;border-radius:4px;background:#DBEAFE;color:#2563EB;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;">FILE</div>' +
+                    out += '<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:#F8FAFC;border-radius:6px;">' +
+                        '<div style="width:28px;height:28px;border-radius:4px;background:#DBEAFE;color:#2563EB;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;">FILE</div>' +
                         '<div style="flex:1;min-width:0;"><div style="font-size:12px;color:#374151;word-break:break-all;">' + esc((a && a.name) || '附件') + '</div>' + dirHtml + '</div>' +
                         '</div>';
                 });
-                html += '</div>';
-            }
-            html += '</div>';
+                return out + '</div>';
+            };
+            html += '<div style="margin-top:16px;padding-top:16px;border-top:1px solid #F3F4F6;"><h4 style="font-size:14px;font-weight:600;color:#1E3A5F;margin-bottom:8px;">照片</h4>' + renderFiles(rec.photos, '无照片') + '</div>';
+            html += '<div style="margin-top:16px;padding-top:16px;border-top:1px solid #F3F4F6;"><h4 style="font-size:14px;font-weight:600;color:#1E3A5F;margin-bottom:8px;">附件</h4>' + renderFiles(rec.attachments, '无附件') + '</div>';
             body.innerHTML = html;
             document.getElementById('viewModal').classList.add('show');
         }
         var replyTargetId = null;
-        function reply(id) { replyTargetId = id; document.getElementById('replyModal').classList.add('show'); }
+        var replyAttachments = [];
+        var replyPhotos = [];
+        function reply(id) {
+            replyTargetId = id;
+            replyAttachments = [];
+            replyPhotos = [];
+            renderReplyAttachments();
+            renderReplyPhotos();
+            document.getElementById('replyContent').value = '';
+            document.getElementById('replyContactCode').textContent = '加载中…';
+            document.getElementById('replyModal').classList.add('show');
+            App.apiFetch(API_BASE + '/' + id).then(function (rec) {
+                document.getElementById('replyContactCode').textContent = rec.code || '—';
+            }).catch(function () { document.getElementById('replyContactCode').textContent = '—'; });
+        }
         function verify(id) {
-            App.apiFetch(API_BASE + '/' + id, { method: 'PUT', body: {status: 'verified'} })
-                .then(function(){ showToast('验证通过', 'success'); loadData(); })
+            // 验证流转须携带原件字段：后端 DTO 必填校验＋已发送原件冻结，仅改 status 的空体请求会被拒绝
+            App.apiFetch(API_BASE + '/' + id).then(function (rec) {
+                return App.apiFetch(API_BASE + '/' + id, { method: 'PUT', body: {
+                    code: rec.code, projectId: rec.projectId,
+                    contactDate: (rec.contactDate || '').slice(0, 10),
+                    deadlineDate: (rec.deadlineDate || '').slice(0, 10),
+                    title: rec.title, content: rec.content, priority: rec.priority || null,
+                    photos: rec.photos || null, attachments: rec.attachments || null,
+                    status: 'verified'
+                } });
+            }).then(function(){ showToast('验证通过', 'success'); loadData(); })
                 .catch(function(){ });
         }
         var deleteTargetId = null;
@@ -605,6 +647,7 @@
                 code: val('contactCode').trim(),
                 projectId: Number(val('projectSelect')),
                 contactDate: val('sendDate') || new Date().toISOString().slice(0, 10),
+                deadlineDate: val('deadlineDate'),
                 title: val('receiverUnit').trim(),
                 content: val('contactContent'),
                 status: status,
@@ -617,6 +660,7 @@
             if (!dto.code) { showToast('请输入联系单编号', 'warning'); return; }
             if (!dto.projectId) { showToast('请选择所属项目', 'warning'); return; }
             if (!dto.title) { showToast('请填写接收单位名称', 'warning'); return; }
+            if (!dto.deadlineDate) { showToast('请选择回复截止日期', 'warning'); return; }
             if (document.querySelector('#createAttachmentList .attachment-item .pending-badge')) { showToast('附件正在上传中，请稍候', 'warning'); return; }
             var p = editingId !== null ? App.apiFetch(API_BASE + '/' + editingId, { method: 'PUT', body: dto }) : App.apiFetch(API_BASE, { method: 'POST', body: dto });
             p.then(function () { showToast(msg, 'success'); closeModal('createModal'); editingId = null; loadData(); }).catch(function () { });
@@ -625,9 +669,16 @@
         function sendContact() { saveWorkContact('sent', '联系单已发送'); }
         function submitReply() {
             if (!replyTargetId) return;
-            var replyContent = document.getElementById('replyContent') ? document.getElementById('replyContent').value.trim() : '';
+            var replyContent = document.getElementById('replyContent').value.trim();
             if (!replyContent) { showToast('请填写回复内容', 'warning'); return; }
-            App.apiFetch(API_BASE + '/' + replyTargetId + '/reply', { method: 'POST', body: {replyContent: replyContent} })
+            if (hasPendingReplyUpload()) { showToast('照片或附件正在上传，请稍候再提交', 'warning'); return; }
+            if (hasFailedReplyUpload()) { showToast('照片或附件上传失败，请移除后重试', 'error'); return; }
+            var body = { replyContent: replyContent };
+            var attachments = replyAttachmentsJson();
+            var photos = replyPhotosJson();
+            if (attachments !== '[]') body.attachments = attachments;
+            if (photos !== '[]') body.photos = photos;
+            App.apiFetch(API_BASE + '/' + replyTargetId + '/reply', { method: 'POST', body: body })
                 .then(function(){ showToast('回复已提交', 'success'); closeModal('replyModal'); replyTargetId = null; loadData(); })
                 .catch(function(){ });
         }
@@ -659,11 +710,11 @@
                     return;
                 }
                 var statusMap = { draft: '草稿', sent: '已发送', replied: '已回复', verified: '已验证', overdue: '已逾期' };
-                var headers = ['联系单编号', '所属项目', '发送方', '接收单位', '发送日期', '状态'];
+                var headers = ['联系单编号', '所属项目', '发送方', '接收单位', '发送日期', '回复截止日期', '状态'];
                 var csvContent = '\uFEFF' + headers.join(',') + '\n';
                 for (var i = 0; i < filteredData.length; i++) {
                     var item = filteredData[i];
-                    csvContent += [item.code, item.project, item.sender, item.receiver, item.sendDate || '', statusMap[item.status] || item.status].join(',') + '\n';
+                    csvContent += [item.code, item.project, item.sender, item.receiver, item.sendDate || '', item.deadlineDate || '', statusMap[item.status] || item.status].join(',') + '\n';
                 }
                 var blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
                 var link = document.createElement('a');
@@ -676,42 +727,125 @@
                 alert('导出失败，请重试');
             }
         }
-        function handleReplyPhoto(input) {
-            var grid = document.getElementById('replyPhotoGrid');
-            var files = input.files;
-            for (var i = 0; i < files.length; i++) {
-                var file = files[i];
-                var reader = new FileReader();
-                reader.onload = (function(f) {
-                    return function(e) {
-                        var item = document.createElement('div');
-                        item.className = 'photo-item';
-                        item.innerHTML = '<img src="' + e.target.result + '"><span class="remove-photo" onclick="this.parentElement.remove()">✕</span>';
-                        grid.insertBefore(item, grid.lastElementChild);
-                    };
-                })(file);
-                reader.readAsDataURL(file);
-            }
-            input.value = '';
-        }
-        function handleReplyFile(input) {
+        function renderReplyAttachments() {
             var list = document.getElementById('replyAttachmentList');
-            var emptyTip = document.getElementById('replyAttTip');
-            if (emptyTip) emptyTip.remove();
-            var files = input.files;
-            for (var i = 0; i < files.length; i++) {
-                var file = files[i];
-                var ext = file.name.split('.').pop().toLowerCase();
-                var iconClass = 'doc';
-                var iconText = ext.toUpperCase().substring(0,3);
-                if (ext === 'pdf') { iconClass = 'pdf'; iconText = 'PDF'; }
-                else if (['xls','xlsx'].indexOf(ext) > -1) { iconClass = 'xls'; iconText = 'XLS'; }
+            list.innerHTML = '';
+            if (!replyAttachments.length) {
+                var tip = document.createElement('div');
+                tip.id = 'replyAttTip';
+                tip.style.cssText = 'font-size:12px;color:#9CA3AF;margin-bottom:8px;';
+                tip.textContent = '暂无附件';
+                list.appendChild(tip);
+                return;
+            }
+            replyAttachments.forEach(function (file) {
                 var item = document.createElement('div');
                 item.className = 'attachment-item';
-                item.innerHTML = '<div class="file-icon ' + iconClass + '">' + iconText + '</div><div class="file-name">' + file.name + '</div><span class="remove-att" onclick="this.parentElement.remove()">✕</span>';
+                var state = file.uploading ? '上传中…' : (file.failed ? '上传失败' : '');
+                item.innerHTML = '<div class="file-icon doc">FILE</div><div class="file-name">' + esc(file.name) + (state ? '<span style="margin-left:8px;color:' + (file.failed ? '#EF4444' : '#2563EB') + ';">' + state + '</span>' : '') + '</div><span class="remove-att">✕</span>';
+                item.querySelector('.remove-att').addEventListener('click', function () {
+                    replyAttachments = replyAttachments.filter(function (entry) { return entry !== file; });
+                    renderReplyAttachments();
+                });
                 list.appendChild(item);
+            });
+        }
+        function uploadReplyFile(file) {
+            var entry = { url: '', name: file.name, size: file.size, uploading: true, failed: false };
+            replyAttachments.push(entry);
+            renderReplyAttachments();
+            if (!window.App || !App.uploadFile) {
+                entry.uploading = false; entry.failed = true; renderReplyAttachments();
+                showToast('上传组件未加载，请刷新页面重试', 'error');
+                return;
             }
+            App.uploadFile(file).then(function (res) {
+                entry.url = (res && res.url) || '';
+                entry.size = (res && res.size != null) ? res.size : file.size;
+                entry.uploading = false;
+                entry.failed = !entry.url;
+                renderReplyAttachments();
+                if (!entry.url) showToast('附件上传失败：' + file.name, 'error');
+            }).catch(function () {
+                entry.uploading = false; entry.failed = true; renderReplyAttachments();
+                showToast('附件上传失败：' + file.name, 'error');
+            });
+        }
+        function handleReplyFile(input) {
+            var files = input.files || [];
+            for (var i = 0; i < files.length; i++) uploadReplyFile(files[i]);
             input.value = '';
+        }
+        function renderReplyPhotos() {
+            var grid = document.getElementById('replyPhotoGrid');
+            var add = grid.lastElementChild;
+            while (grid.firstElementChild && grid.firstElementChild !== add) grid.removeChild(grid.firstElementChild);
+            replyPhotos.forEach(function (photo) {
+                var item = document.createElement('div');
+                item.className = 'photo-item';
+                var img = document.createElement('img');
+                img.src = photo.preview || photo.url || '';
+                item.appendChild(img);
+                if (photo.uploading || photo.failed) {
+                    var state = document.createElement('span');
+                    state.style.cssText = 'position:absolute;left:0;right:0;bottom:0;font-size:10px;text-align:center;color:#fff;background:' + (photo.failed ? '#EF4444' : '#2563EB') + ';';
+                    state.textContent = photo.failed ? '上传失败' : '上传中…';
+                    item.appendChild(state);
+                }
+                var remove = document.createElement('span');
+                remove.className = 'remove-photo';
+                remove.textContent = '✕';
+                remove.addEventListener('click', function () {
+                    replyPhotos = replyPhotos.filter(function (entry) { return entry !== photo; });
+                    if (photo.preview) { try { URL.revokeObjectURL(photo.preview); } catch (e) { } }
+                    renderReplyPhotos();
+                });
+                item.appendChild(remove);
+                grid.insertBefore(item, add);
+            });
+        }
+        function uploadReplyPhoto(file) {
+            var photo = { url: '', name: file.name, size: file.size, uploading: true, failed: false, preview: '' };
+            try { photo.preview = URL.createObjectURL(file); } catch (e) { }
+            replyPhotos.push(photo);
+            renderReplyPhotos();
+            if (!window.App || !App.uploadFile) {
+                photo.uploading = false; photo.failed = true; renderReplyPhotos();
+                showToast('上传组件未加载，请刷新页面重试', 'error');
+                return;
+            }
+            App.uploadFile(file).then(function (res) {
+                photo.url = (res && res.url) || '';
+                photo.size = (res && res.size != null) ? res.size : file.size;
+                photo.uploading = false;
+                photo.failed = !photo.url;
+                renderReplyPhotos();
+                if (!photo.url) showToast('照片上传失败：' + file.name, 'error');
+            }).catch(function () {
+                photo.uploading = false; photo.failed = true; renderReplyPhotos();
+                showToast('照片上传失败：' + file.name, 'error');
+            });
+        }
+        function handleReplyPhoto(input) {
+            var files = input.files || [];
+            for (var i = 0; i < files.length; i++) uploadReplyPhoto(files[i]);
+            input.value = '';
+        }
+        function replyAttachmentsJson() {
+            return JSON.stringify(replyAttachments.filter(function (file) { return file.url; }).map(function (file) {
+                return { url: file.url, name: file.name || '', size: file.size || 0 };
+            }));
+        }
+        function replyPhotosJson() {
+            return JSON.stringify(replyPhotos.filter(function (photo) { return photo.url; }).map(function (photo) {
+                return { url: photo.url, name: photo.name || '', size: photo.size || 0 };
+            }));
+        }
+        function hasPendingReplyUpload() {
+            return replyAttachments.concat(replyPhotos).some(function (file) { return file.uploading; });
+        }
+        function hasFailedReplyUpload() {
+            return replyAttachments.concat(replyPhotos).some(function (file) { return file.failed; });
         }
 
         function resetAttList() {

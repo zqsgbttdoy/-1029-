@@ -1,5 +1,5 @@
 ﻿# ============================================================================
-#  监理现场管理系统 · 一键启动（本地留存模式，H2 文件数据库，无需 MySQL）
+#  建筑现场管理系统 · 一键启动（本地留存模式，H2 文件数据库，无需 MySQL）
 #    后端 Spring Boot ：http://127.0.0.1:8080/api
 #    页面 + API 代理  ：http://localhost:8081/login.html（/api 转发到 8080）
 #  由根目录"一键启动.bat"调用：bat 只含 ASCII 字符并执行 chcp 65001，
@@ -8,16 +8,17 @@
 # ============================================================================
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
-try { $Host.UI.RawUI.WindowTitle = '监理现场管理系统 - 一键启动（本地演示）' } catch {}
+try { $Host.UI.RawUI.WindowTitle = '建筑现场管理系统 - 一键启动（本地演示）' } catch {}
 
 if ($env:SUP_ROOT) { $Root = $env:SUP_ROOT.TrimEnd('\') }
 elseif ($PSScriptRoot) { $Root = Split-Path -Parent $PSScriptRoot }
 else { $Root = (Get-Location).Path }
 
-$JarName     = 'supervision-site-management-1.0.0.jar'
+$JarName     = 'supervision-site-management-demo-20261125.jar'
 $BackendSig  = 'supervision-site-management'
 $StaticSig   = 'e2e-static-server.js'
-$BackendPort = 8080
+$BackendPort = 0
+$BackendPortRange = 8080..8089
 $StaticPort  = 8081
 $LoginUrl    = "http://localhost:$StaticPort/login.html"
 $MaxWait     = 120
@@ -40,6 +41,18 @@ function Show-LogTail([string]$Path) {
     if (Test-Path -LiteralPath $Path) {
         try { Get-Content -LiteralPath $Path -Tail 30 -Encoding UTF8 | ForEach-Object { Write-Host "    $_" } } catch {}
     }
+}
+
+# 同一时间只允许一个启动器：重复双击时排队等待，避免并发构建和互相重启后端。
+# 锁随本进程结束自动释放。
+$StartMutex = New-Object System.Threading.Mutex($false, 'Local\SupervisionOneClickStart')
+$mutexOwned = $false
+try { $mutexOwned = $StartMutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $mutexOwned = $true }
+if (-not $mutexOwned) {
+    Write-Host '另一个"一键启动"正在运行，等待它完成后再继续...' -ForegroundColor Yellow
+    try { $mutexOwned = $StartMutex.WaitOne(900000) } catch [System.Threading.AbandonedMutexException] { $mutexOwned = $true }
+    if (-not $mutexOwned) { Fail @('[错误] 等待另一个"一键启动"超过 15 分钟仍未完成。', '       请关闭所有一键启动窗口后重试。') }
+    Write-Host '      前一个启动器已结束，继续检查...' -ForegroundColor Yellow
 }
 
 # 返回 java.exe 的主版本号（1.8.0_x → 8，17.0.20 → 17），无法识别返回 0
@@ -155,7 +168,7 @@ function Backup-LocalData {
 }
 
 Write-Host '=============================================='
-Write-Host '   监理现场管理系统 - 一键启动（本地数据留存）'
+Write-Host '   建筑现场管理系统 - 一键启动（本地数据留存）'
 Write-Host '=============================================='
 Write-Host ''
 
@@ -242,9 +255,18 @@ elseif (Test-Path -LiteralPath "$env:ProgramFiles\nodejs\node.exe") { $NodeExe =
 if (-not $NodeExe) { Fail @('[错误] 未找到 Node.js。解决：到 https://nodejs.org 下载安装 LTS 版本后重新双击"一键启动.bat"。') }
 Write-Host "      已找到 Node.js：$NodeExe"
 
-# ---------- 3. 检查后端程序包，缺失时自动构建 ----------
-$running = Get-PortState $BackendPort $BackendSig
-if ($running.State -eq 'ours') {
+# ---------- 3. 选择后端端口：优先复用本系统实例，8080 被其他程序占用时顺延 ----------
+$running = $null
+$firstFree = 0
+$portConflicts = @()
+foreach ($port in $BackendPortRange) {
+    if ($port -eq $StaticPort) { continue }
+    $candidate = Get-PortState $port $BackendSig
+    if ($candidate.State -eq 'ours') { $running = $candidate; $BackendPort = $port; break }
+    if ($candidate.State -eq 'other') { $portConflicts += @{ Pid = $candidate.Pid; Port = $port }; continue }
+    if ($firstFree -eq 0) { $firstFree = $port }
+}
+if ($running) {
     if ($running.CommandLine -notmatch '--spring.profiles.active=local(?:\s|$)') {
         Fail @('[保护] 当前后端不是 local 数据留存模式，不能直接复用或停止。', '       旧内存库重启会丢失数据，请先完成导出、附件备份与迁移验证。')
     }
@@ -252,6 +274,15 @@ if ($running.State -eq 'ours') {
     $runningData = if ($pathMatch.Groups[1].Success) { $pathMatch.Groups[1].Value } else { $pathMatch.Groups[2].Value }
     if (-not $runningData -or $runningData.Replace('\', '/').TrimEnd('/') -ine $DataDir.Replace('\', '/').TrimEnd('/')) {
         Fail @('[保护] 当前后端使用其他数据目录，拒绝混用。请核对启动位置。')
+    }
+} else {
+    $BackendPort = $firstFree
+}
+if ($BackendPort -eq 0) { Fail @('[错误] 后端端口 8080-8089 均被占用，无法启动本系统。') }
+if ($portConflicts.Count -gt 0) {
+    $conflictText = ($portConflicts | ForEach-Object { "$($_.Pid) 占用端口 $($_.Port)" }) -join '，'
+    if ($portConflicts[0].Port -ne $BackendPort) {
+        Write-Host "      [提示] $conflictText；本系统后端使用端口 $BackendPort，页面入口仍为 $StaticPort。" -ForegroundColor Yellow
     }
 }
 Write-Host '[3/6] 正在检查后端程序包...'
@@ -262,26 +293,48 @@ if (-not $needsBuild) {
     $needsBuild = @($inputs | Where-Object { $_.LastWriteTimeUtc -gt $jarTime }).Count -gt 0
 }
 if ($needsBuild) {
-    $running = Get-PortState $BackendPort $BackendSig
-    if ($running.State -eq 'ours') {
-        Fail @('[提示] 后端代码已更新，当前仍运行旧版本。', '       请先双击“停止服务.bat”，再双击“一键启动.bat”；本地测试数据和附件会保留。')
+    # 源码更新后自动重建本机演示 JAR，不再要求手工构建。只写 target 下的本机演示包，
+    # 与发布 zip / 交接包的验收产物无关。
+    Write-Host '      演示程序包缺失或源码已有更新，正在自动重新构建（约 1-3 分钟，不运行测试）...' -ForegroundColor Yellow
+    if (-not (Test-Path -LiteralPath (Join-Path $JavaHome 'bin\javac.exe'))) {
+        Fail @("[错误] 当前选用的 Java 不是完整 JDK，无法编译：$JavaHome", '       请安装 JDK 17 或 21（含 javac），或把 JAVA_HOME 指向完整 JDK 后重试。')
     }
-    Write-Host '      程序包缺失或代码已更新，开始自动构建（首次约 3-5 分钟，请耐心等待）...'
-    $env:JAVA_TOOL_OPTIONS = '-Dfile.encoding=UTF-8'
-    $mvnArgs = @('clean', 'package', '-DskipTests')
-    $m2 = Join-Path $Root '.m2-cache'
-    if (Test-Path -LiteralPath $m2) { $mvnArgs += "-Dmaven.repo.local=$m2" }
-    Push-Location -LiteralPath $BackendDir
-    $buildExit = 1
-    try { & (Join-Path $BackendDir 'mvnw.cmd') @mvnArgs; $buildExit = $LASTEXITCODE } catch {} finally { Pop-Location }
-    if ($buildExit -ne 0 -or -not (Test-Path -LiteralPath $Jar)) {
-        Fail @("[错误] 自动构建失败，未生成 $JarName。",
-               '       请向上翻看 Maven 报错；常见原因：网络无法下载依赖、磁盘空间不足、JDK 不完整。')
+    $mvn = Join-Path $BackendDir '.mvn\maven\apache-maven-3.9.6\bin\mvn.cmd'
+    if (-not (Test-Path -LiteralPath $mvn)) { Fail @("[错误] 未找到构建工具：$mvn") }
+    # 运行中的旧后端会锁住 JAR；此前已校验它是本系统 local 模式且使用同一数据目录。
+    if ($running) {
+        Write-Host "      正在停止旧版本后端（PID=$($running.Pid)），构建完成后自动重启..." -ForegroundColor Yellow
+        try {
+            $old = Get-Process -Id $running.Pid -ErrorAction Stop
+            Stop-Process -Id $running.Pid -Force -ErrorAction Stop
+            [void]$old.WaitForExit(15000)
+        } catch { Fail @("[错误] 旧版本后端无法停止：$($_.Exception.Message)", '       请先双击"停止服务.bat"，再重新一键启动。') }
+        $running = $null
     }
+    $buildLog = Join-Path $LogDir 'local-build.log'
+    $builtJar = Join-Path $BackendDir 'target\supervision-site-management-1.0.0.jar'
+    $pom = Join-Path $BackendDir 'pom.xml'
+    Write-Host "      构建日志：$buildLog"
+    $env:JAVA_HOME = $JavaHome
+    $env:Path = (Join-Path $JavaHome 'bin') + ';' + $env:Path
+    # 全量重编译，避免增量编译残留旧 class；跳过测试代码的编译与执行。
+    $a = '/c ""{0}" -B -f "{1}" "-Dmaven.test.skip=true" "-Dmaven.compiler.useIncrementalCompilation=false" package > "{2}" 2>&1"' -f $mvn, $pom, $buildLog
+    $build = Start-Process -FilePath $CmdExe -ArgumentList $a -WorkingDirectory $BackendDir -WindowStyle Hidden -PassThru
+    if (-not $build.WaitForExit(600000)) {
+        try { Stop-Process -Id $build.Id -Force -ErrorAction Stop } catch {}
+        Show-LogTail $buildLog
+        Fail @('[错误] 自动构建超过 10 分钟未结束，已中止。请查看上方日志后重试。')
+    }
+    if ($build.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $builtJar) -or (Get-Item -LiteralPath $builtJar).Length -lt 1MB) {
+        Show-LogTail $buildLog
+        Fail @('[错误] 自动构建失败，原程序包未被替换。', "       完整日志：$buildLog", '       处理编译错误后，重新双击"一键启动.bat"即可再次自动构建。')
+    }
+    Copy-Item -LiteralPath $builtJar -Destination $Jar -Force
+    Write-Host '      [OK] 新程序包已构建并替换' -ForegroundColor Green
 }
 Write-Host "      程序包就绪：$JarName"
 
-# ---------- 4. 启动后端（8080）与页面服务（8081），端口已被本系统占用则复用 ----------
+# ---------- 4. 启动后端与页面服务（8081），端口已被本系统占用则复用 ----------
 Write-Host '[4/6] 正在启动服务...'
 $backendProc = $null
 $ps = Get-PortState $BackendPort $BackendSig
@@ -303,6 +356,14 @@ $ps = Get-PortState $StaticPort $StaticSig
 if ($ps.State -eq 'other') {
     Fail @("[错误] 端口 $StaticPort 已被其他程序占用（PID=$($ps.Pid)），不是本系统页面服务。",
            "       解决：在任务管理器""详细信息""页按 PID 结束该进程，或执行： taskkill /pid $($ps.Pid) /f")
+}
+if ($ps.State -eq 'ours') {
+    if ($BackendPort -ne 8080) {
+        # 页面进程的环境变量无法直接读取；后端顺延时重启本系统页面服务，确保代理指向新端口。
+        Stop-Process -Id $ps.Pid -Force -ErrorAction Stop
+        Start-Sleep -Milliseconds 500
+        $ps = Get-PortState $StaticPort $StaticSig
+    }
 }
 if ($ps.State -eq 'ours') {
     Write-Host "      页面服务已在运行（PID=$($ps.Pid)），直接复用"

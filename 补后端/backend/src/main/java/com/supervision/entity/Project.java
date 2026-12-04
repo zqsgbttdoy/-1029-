@@ -30,6 +30,14 @@ public class Project extends BaseEntity {
     @Column(length = 50)
     private String type;
 
+    /** 项目类别：监理/安责险；历史空值按监理兼容。 */
+    @Column(length = 20)
+    private String category;
+
+    public String getCategory() {
+        return category == null || category.isBlank() ? "监理" : category;
+    }
+
     @Column(length = 20)
     private String status;
 

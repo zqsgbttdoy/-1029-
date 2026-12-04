@@ -2,7 +2,7 @@
   "name": "copyright-doc-generator",
   "version": "1.0.0",
   "private": true,
-  "description": "监理现场管理系统软件著作权申请材料生成器（元数据提取 + Word 文档生成）",
+  "description": "建筑现场管理系统软件著作权申请材料生成器（元数据提取 + Word 文档生成）",
   "scripts": {
     "extract": "node extract-metadata.js",
     "docx": "node generate-docx.js",

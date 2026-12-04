@@ -43,13 +43,14 @@
   <block wx:for="{{fields}}" wx:key="key">
   <view class="card inspection-checklist" wx:if="{{kind === 'daily-inspections' && item.key === 'issues'}}">
     <view class="label">检查项</view><view class="muted">{{checkSummary}}</view>
-    <view class="muted">检查项手动添加。未检查也可保存提交；确认问题后该项自动记为不符合。关联位置在检查项上选择，该项全部问题继承同一位置。</view>
+    <view class="muted">检查项手动添加。问题类型必选、检查内容选填；未检查也可保存提交。确认问题后该项自动记为不符合。关联位置在检查项上选择，该项全部问题继承同一位置。</view>
     <view class="error">{{checkError}}</view><view class="pre" wx:if="{{checkError}}">{{body.checklist}}</view>
     <block wx:if="{{editable && !checkError}}"><button disabled="{{busy}}" bindtap="addCheckItem">添加检查项</button><button disabled="{{busy}}" bindtap="deleteCheckItems">删除勾选项</button></block>
     <checkbox-group bindchange="selectCheckItems">
       <view class="inspection-item" wx:for="{{checkItems}}" wx:for-item="check" wx:for-index="checkIndex" wx:key="id">
         <label class="inspection-choice"><checkbox wx:if="{{editable}}" value="{{check.id}}" checked="{{check.selected}}" disabled="{{busy}}" />检查项 {{checkIndex + 1}}</label>
-        <view class="label">检查内容（提交必填）</view><textarea value="{{check.content}}" maxlength="10000" auto-height disabled="{{!editable || busy}}" data-id="{{check.id}}" data-field="content" bindinput="checkInput" />
+        <view class="label">问题类型 *</view><picker mode="selector" range="{{problemTypeOptions}}" range-key="label" value="{{check.problemTypeIndex}}" disabled="{{!editable || busy}}" data-id="{{check.id}}" bindchange="problemTypeChange"><view class="picker">{{check.problemTypeLabel}}</view></picker>
+        <view class="label">检查内容（选填）</view><textarea value="{{check.content}}" maxlength="10000" auto-height disabled="{{!editable || busy}}" data-id="{{check.id}}" data-field="content" bindinput="checkInput" />
         <view class="label">关联位置（选填）</view>
         <view class="pre space-location">{{check.locationText}}</view>
         <button wx:if="{{editable}}" class="small" disabled="{{busy}}" data-id="{{check.id}}" bindtap="openSpaces">选择关联位置</button>
@@ -142,7 +143,7 @@
     <scroll-view scroll-y class="inspection-panel-body">
       <view class="pre">{{problemPanel.content || '尚未填写检查内容'}}</view>
       <view class="pre space-location">所属检查项位置：{{problemPanel.locationText}}</view>
-      <view class="muted">确认后仅回填本机草稿，仍需联网保存巡视。位置在检查项上维护，问题自动继承。现场照片请在表单底部统一上传。</view>
+      <view class="muted">确认后仅回填本机草稿，仍需联网保存巡视。问题类型在检查项上选择；位置在检查项上维护，问题自动继承。现场照片请在表单底部统一上传。</view>
       <view class="error">{{panelError}}</view><view class="error">{{error}}</view>
       <view class="inspection-item" wx:for="{{problemPanel.problems}}" wx:for-item="problem" wx:key="id">
         <view class="label">问题说明</view><textarea value="{{problem.description}}" focus="{{problemPanel.focusId === problem.id}}" placeholder="填写问题情况、位置与处理建议" maxlength="10000" auto-height disabled="{{!editable}}" data-id="{{problem.id}}" data-field="description" bindinput="problemInput" />

@@ -8,6 +8,8 @@ import com.supervision.entity.SafetyLog;
 import com.supervision.entity.User;
 import com.supervision.exception.BusinessException;
 import com.supervision.repository.SafetyLogRepository;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.From;
 import jakarta.persistence.criteria.Predicate;
 import lombok.AllArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -33,12 +35,14 @@ public class SafetyLogService {
     private final jakarta.persistence.EntityManager em;
 
     public PageResult<SafetyLog> list(int pageNum, int pageSize, Long projectId, String code, String status) {
+        if (projectId != null) access.requireCategory(projectId, ProjectAccessService.SUPERVISION);
         pageNum = PageUtils.normalizePageNum(pageNum);
         // 统计页需一次拉取全量数据做聚合，使用放宽的统计上限（2000）
         pageSize = PageUtils.normalizePageSizeForStats(pageSize);
         Specification<SafetyLog> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
-            predicates.add(access.scope(root, cb));
+            predicates.add(access.scope(root, cb, ProjectAccessService.SUPERVISION));
+            predicates.add(visibility(root, cb));
             if (projectId != null) {
                 predicates.add(cb.equal(root.get("projectId"), projectId));
             }
@@ -63,10 +67,12 @@ public class SafetyLogService {
      */
     public List<SafetyLog> listForExport(Long projectId, String code, String status,
                                          LocalDate dateFrom, LocalDate dateTo, int limit) {
+        if (projectId != null) access.requireCategory(projectId, ProjectAccessService.SUPERVISION);
         int max = Math.max(1, limit);
         Specification<SafetyLog> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
-            predicates.add(access.scope(root, cb));
+            predicates.add(access.scope(root, cb, ProjectAccessService.SUPERVISION));
+            predicates.add(visibility(root, cb));
             if (projectId != null) {
                 predicates.add(cb.equal(root.get("projectId"), projectId));
             }
@@ -93,13 +99,33 @@ public class SafetyLogService {
     public SafetyLog getById(Long id) {
         SafetyLog record = safetyLogRepository.findById(id)
                 .orElseThrow(() -> new BusinessException("安全日志不存在"));
-        access.requireRead(record.getProjectId());
+        access.requireCategory(record.getProjectId(), ProjectAccessService.SUPERVISION);
         if ("inactive".equals(record.getStatus())) throw new BusinessException(404, "安全日志不存在");
+        requireVisible(record);
         return record;
     }
 
+    /** 草稿隐私：草稿仅本人可见；已提交/已驳回对本人及项目审核人可见；已批准对项目内可见人员公开；admin 不受草稿隔离限制 */
+    private Predicate visibility(From<?, ?> root, CriteriaBuilder cb) {
+        if (access.isAdmin()) return cb.conjunction();
+        Long me = access.currentUser().getId();
+        List<Long> reviews = access.projectIds(true, ProjectAccessService.SUPERVISION);
+        Predicate reviewer = reviews.isEmpty() ? cb.disjunction()
+                : cb.and(root.get("projectId").in(reviews), cb.notEqual(root.get("status"), "draft"));
+        return cb.or(cb.equal(root.get("authorId"), me), cb.equal(root.get("status"), "approved"), reviewer);
+    }
+
+    private void requireVisible(SafetyLog record) {
+        if (access.isAdmin()) return;
+        Long me = access.currentUser().getId();
+        if (me.equals(record.getAuthorId())) return;
+        if ("approved".equals(record.getStatus())) return;
+        if (!"draft".equals(record.getStatus()) && access.canReview(record.getProjectId())) return;
+        throw new BusinessException(403, "无权查看他人的草稿或待办");
+    }
+
     public SafetyLog create(SafetyLogDTO dto) {
-        access.requireRead(dto.getProjectId());
+        access.requireCategory(dto.getProjectId(), ProjectAccessService.SUPERVISION);
         attachmentAccess.bind(dto.getProjectId(), dto.getPhotos(), dto.getAttachments());
         safetyLogRepository.findByCode(dto.getCode())
                 .filter(e -> !"inactive".equals(e.getStatus()))
@@ -123,10 +149,14 @@ public class SafetyLogService {
         return safetyLogRepository.save(safetyLog);
     }
 
-    public SafetyLog update(Long id, SafetyLogDTO dto) {
+    public SafetyLog update(Long id, SafetyLogDTO dto, Long version) {
+        if (version == null) throw new BusinessException(428, "缺少记录版本，请重新打开记录后操作");
         SafetyLog existing = locked(id);
         access.requireEdit(existing.getProjectId(), existing.getAuthorId());
         requireDraft(existing);
+        // 乐观锁：客户端携带的版本与库内不一致即拒绝，防止过期表单覆盖他人已保存的内容
+        if (!java.util.Objects.equals(existing.getLockVersion(), version))
+            throw new BusinessException(409, "记录已被他人更新，请刷新后重试");
         if (existing.getSourceRecordId() != null && !java.util.Objects.equals(dto.getLogDate(), existing.getLogDate()))
             throw new BusinessException(400, "修订稿不能更换记录日期");
         if (!java.util.Objects.equals(dto.getProjectId(), existing.getProjectId())) throw new BusinessException(400, "不可更换记录所属项目");
@@ -277,7 +307,7 @@ public class SafetyLogService {
     }
 
     public List<SafetyLog> findByProjectId(Long projectId) {
-        access.requireRead(projectId);
+        access.requireCategory(projectId, ProjectAccessService.SUPERVISION);
         return safetyLogRepository.findByProjectId(projectId);
     }
 }

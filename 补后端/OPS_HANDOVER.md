@@ -1,4 +1,4 @@
-# 运维交接手册（监理现场管理系统）
+# 运维交接手册（建筑现场管理系统）
 
 > **面向对象：** 兼职/非全职运维人员。本手册为**速查手册**，遇到问题按目录直接跳到对应小节复制命令执行。
 > **占位符：** 全文 `your-domain.com` 需替换为真实域名，`<ECS 公网 IP>` 替换为服务器公网 IP。
@@ -14,9 +14,9 @@
 | --- | --- | --- | --- | --- |
 | Nginx | **80 / 443** | 公网 | `nginx` | 80 端口 301 跳转 HTTPS；443 托管前端静态页、反代 `/api/`；`/api/uploads/` 与 `/uploads/` 一律 403（附件仅经 `/api/files/access` 受控签名短链访问） |
 | 后端 Spring Boot | **8080** | 仅 `127.0.0.1` | `supervision` | REST API，context-path 为 `/api` |
-| MySQL | **3306** | **仅本机 localhost** | `mysql` | 数据库 `supervision_db` |
+| MySQL | **3306** | **仅本机 localhost**（单机自建）；方案 A 为外置 RDS 内网形态 | `mysql`（自建）/ RDS 实例（无本机进程） | 数据库 `supervision_db`；RDS 形态下 ECS 本机无 3306 监听，ECS 通过内网地址连 RDS:3306，RDS 白名单仅加 ECS 内网 IP |
 
-> 安全底线：**3306 与 8080 绝不能出现在阿里云安全组的公网放行规则中**。
+> 安全底线：**3306 与 8080 绝不能出现在阿里云安全组的公网放行规则中**；RDS 场景同样**不开公网地址**，白名单不加 0.0.0.0/0。
 
 ### 1.2 关键目录
 
@@ -24,7 +24,7 @@
 | --- | --- | --- | --- |
 | `/opt/supervision/backend/` | 后端 jar（`supervision-site-management-1.0.0.jar`）+ `supervision.env` + `.backup.cnf` | 755 / env 文件 600 | `deploy/aliyun-init.sh` |
 | `/opt/supervision/backend/logs/` | **应用日志 `app.log`**（服务工作目录 + logback 默认 `logs`） | 755 | 应用运行时自动创建 |
-| `/opt/supervision/uploads/` | 上传文件根目录（`APP_UPLOAD_DIR`），按 `yyyyMMdd` 分子目录 | 755（Nginx 需读） | `aliyun-init.sh` |
+| `/opt/supervision/uploads/` | 上传文件根目录（`APP_UPLOAD_DIR`），按 `yyyyMMdd` 分子目录 | **750**（仅后端 supervision 用户读写，Nginx 不读取、禁直出，见 3.3 故障 C） | `aliyun-init.sh` |
 | `/opt/supervision/static/` | 前端静态 HTML + `assets/app.js`（Nginx `root`） | 755 | `aliyun-init.sh` |
 | `/opt/supervision/backups/` | 数据库备份 `.sql.gz` + 旧 jar `.bak` | **700** | `aliyun-init.sh` |
 | `/opt/supervision/certs/` | SSL 证书 `fullchain.pem` / `privkey.pem` | **700** | `aliyun-init.sh` |
@@ -40,6 +40,13 @@
 - 应用以系统用户 **`supervision`** 运行（`nologin`，不可交互登录）
 - 数据库账号 **`supervision_app@localhost`**，仅有 `supervision_db` 库的 `SELECT/INSERT/UPDATE/DELETE`（**无 DDL 权限**，因此生产 `ddl-auto=validate`）
 
+### 1.4 受管账号收权操作口径（运维必读）
+
+- 页面权限守卫覆盖【监理日志】的新建/修改/提交/删除，以及【监理通知单/工作联系单】的新建/修改/删除/回复；日常巡检/旁站巡检/监理日记沿用项目成员与作者规则（既定契约边界）。受管账号无有效权限时上述受守卫写操作一律 403。
+- 【安责险巡检】页已纳入角色权限树（2026-12-02 新增权限码 `page:safety-inspection`，权限共 34 条：7 分组＋27 页面）：权限设置页可勾选“安责险巡检”，无权受管账号侧栏不可见且 API 403；admin 与无角色旧账号放行。
+- **收回受管账号权限必须用【清空角色权限】或【删除角色】**，两者均即时生效：删除角色后账号仍属受管账号、有效权限为空，写操作被拒绝。
+- **【解绑全部角色】不得作为收权手段**：解绑全部角色会使账号回落“无角色旧账号”的历史兼容规则（恢复旧有访问能力），属已知历史兼容边界。若误操作解绑，应立即重新绑定角色后再按上述两种方式收权。
+
 ---
 
 ## 2. 服务启停
@@ -54,14 +61,18 @@
 | 查看后端状态 | `sudo systemctl status supervision` |
 | 重载 Nginx（改配置/换证书后） | `sudo nginx -t && sudo systemctl reload nginx` |
 | 重启 Nginx | `sudo systemctl restart nginx` |
-| 重启 MySQL | `sudo systemctl restart mysql` |
+| 重启 MySQL（**仅单机自建专用**；RDS 场景无本机 mysql 服务，重启动作在 RDS 控制台完成） | `sudo systemctl restart mysql` |
+
+> **启停红线（Restart=always）：** 停止服务必须用 `sudo systemctl stop supervision`——单元配置了 `Restart=always`，手工 `kill` 进程会在 `RestartSec=10` 秒后被 systemd 自动重拉，kill 停不掉服务。若 **300 秒内连续失败 5 次**触发 start-limit（`StartLimitIntervalSec=300` / `StartLimitBurst=5`），systemd 会将单元置为 `failed` 且**不再拉起**（RDS/MySQL 恢复后也不会自愈），必须先执行 `sudo systemctl reset-failed supervision` 再 `sudo systemctl start supervision`。
+>
+> **版本边界：** `StartLimitIntervalSec`/`StartLimitBurst` 需 systemd ≥230（Ubuntu 22.04 自带 systemd 249，满足）；CentOS 7（systemd 219）该保护**静默失效**，但 `Restart=always` 仍有效。
 
 ### 2.2 开机自启确认
 
 ```bash
 systemctl is-enabled supervision    # 期望输出 enabled
 systemctl is-enabled nginx          # 期望输出 enabled
-systemctl is-enabled mysql          # 期望输出 enabled
+systemctl is-enabled mysql          # 期望输出 enabled（仅单机自建专用；RDS 场景无此服务，跳过本行）
 
 # 若某项为 disabled，执行：
 sudo systemctl enable supervision
@@ -76,7 +87,7 @@ systemctl is-active supervision                 # 期望 active
 # 2. 端口视角
 sudo ss -lntp | grep -E ':(80|443|8080|3306)'   # 8080 应为 127.0.0.1，3306 应为 127.0.0.1
 
-# 3. 接口视角（返回任意 HTTP 状态码即端口已就绪，与 deploy.sh 探活逻辑相同）
+# 3. 接口视角（仅 200/400/401 判就绪，与 deploy.sh 探活逻辑相同；000/500/503 不算就绪）
 curl -s -o /dev/null -w "%{http_code}\n" -X POST \
   -H "Content-Type: application/json" -d '{}' http://127.0.0.1:8080/api/auth/login
 ```
@@ -184,7 +195,7 @@ sudo tail -f /var/log/nginx/error.log
 #### 故障 B：数据库连不上
 
 ```bash
-# 1. MySQL 服务是否在跑
+# 1. MySQL 服务是否在跑（仅单机自建；RDS 场景本机无 mysql 服务，改看 RDS 控制台实例状态）
 sudo systemctl status mysql
 
 # 2. 凭证是否正确（用 supervision.env 中的账号密码手工登录验证）
@@ -193,8 +204,13 @@ mysql -u supervision_app -p -e "USE supervision_db; SHOW TABLES;" | head
 # 3. 环境变量是否与实际密码一致
 sudo grep SPRING_DATASOURCE /opt/supervision/backend/supervision.env
 
-# 4. 若使用阿里云 RDS：检查白名单与内网连通性
+# 4. 若使用阿里云 RDS（方案 A）：检查白名单与内网连通性
 mysql -h <RDS内网地址> -u supervision_app -p -e "SELECT 1;"
+# 不通时逐项排查：
+#   ① RDS 白名单是否包含本 ECS 的内网 IP（ip addr 查看，非公网 IP）
+#   ② ECS 与 RDS 是否同账号同地域同 VPC
+#   ③ supervision.env 的 SPRING_DATASOURCE_URL 是否用的内网地址（rm-xxxx.mysql.rds.aliyuncs.com）
+#   ④ RDS 实例状态是否运行中（控制台查看，欠费/锁定/变配中均不可连）
 ```
 
 | 报错关键字 | 原因 | 处理 |
@@ -251,7 +267,7 @@ sudo du -ah /opt/supervision | sort -rh | head -20
 | `logs/` 过大 | logback 已限总量 2GB / 保留 30 天；异常增长说明有循环报错，先 `grep ERROR` 定位 |
 | `uploads/` 过大 | 业务数据不可删。扩容云盘或挂载数据盘（见 [./ALIYUN_DEPLOYMENT.md](./ALIYUN_DEPLOYMENT.md) 1.2 节） |
 | `/var/log/journal` 过大 | `sudo journalctl --vacuum-time=15d` |
-| MySQL binlog 过大 | `sudo mysql -u root -p -e "PURGE BINARY LOGS BEFORE DATE_SUB(NOW(), INTERVAL 7 DAY);"` |
+| MySQL binlog 过大 | `sudo mysql -u root -p -e "PURGE BINARY LOGS BEFORE DATE_SUB(NOW(), INTERVAL 7 DAY);"`（**仅单机自建可用；RDS 不可用**，无 SUPER/binlog 管理权限，binlog 由 RDS 自动管理，占用计入 RDS 存储空间，在控制台调整日志保留策略或扩容） |
 
 #### 故障 E：证书过期（浏览器/小程序报证书错误）
 
@@ -289,6 +305,8 @@ user=supervision_app
 password=请替换为数据库专用账号密码
 host=localhost
 EOF
+# RDS 场景（方案 A）：host=<RDS内网地址>（如 rm-xxxx.mysql.rds.aliyuncs.com），
+# user/password 填 RDS 控制台创建的应用账号；另保留 RDS 自动备份作双轨。
 
 sudo chmod 600 /opt/supervision/backend/.backup.cnf
 sudo chown supervision:supervision /opt/supervision/backend/.backup.cnf
@@ -301,7 +319,7 @@ sudo cp /tmp/deploy/backup.sh /opt/supervision/backend/backup.sh   # 首次安�
 sudo bash /opt/supervision/backend/backup.sh
 ```
 
-脚本行为：`mysqldump --single-transaction`（不锁表，业务无感）→ `gzip` 压缩 → 输出到 `/opt/supervision/backups/supervision_db_<yyyyMMdd_HHmmss>.sql.gz` → 自动删除 **30 天**前的旧备份。
+脚本行为：`mysqldump --single-transaction --set-gtid-purged=OFF`（不锁表，业务无感；GTID 参数适配 RDS 默认开 GTID，连接主机由 `.backup.cnf` 的 host 决定，等效 `mysqldump -h <host>`）→ `gzip` 压缩 → 输出到 `/opt/supervision/backups/supervision_db_<yyyyMMdd_HHmmss>.sql.gz` → 自动删除 **30 天**前的旧备份。
 
 **配置定时任务（每日凌晨 2:00）：**
 
@@ -331,11 +349,14 @@ sudo systemctl stop supervision
 
 # 2. 执行恢复（参数为备份文件路径，支持 .sql 与 .sql.gz）
 bash /tmp/deploy/restore.sh /opt/supervision/backups/supervision_db_20260730_020000.sql.gz
+# RDS 场景（方案 A）加环境变量指向 RDS 内网地址与高权限账号（脚本内部 mysql 均带 -h "${DB_HOST:-localhost}"）：
+# DB_HOST=<RDS内网地址> DB_ADMIN_USER=<控制台高权限账号> bash /tmp/deploy/restore.sh <备份文件>
 
 # 3. 交互确认：必须输入大写 YES（其他任意输入即取消）
-#    随后输入 MySQL root 密码（恢复涉及 DROP/CREATE TABLE，需要 DDL 权限）
+#    随后输入数据库高权限账号密码（本机自建=root；RDS=控制台高权限账号；
+#    恢复涉及 DROP/CREATE TABLE，需要 DDL 权限）
 
-# 4. 脚本结束会打印表数量（预期 30 张，含现场记录工作流 3 张与建筑空间 4 张新表）；重启应用
+# 4. 脚本结束会打印表数量（预期 31 张，含现场记录工作流 3 张、建筑空间 4 张与安责险巡检表 biz_safety_inspection）；重启应用
 sudo systemctl start supervision
 sudo systemctl status supervision
 ```
@@ -362,7 +383,7 @@ mysql -u root -p -e "SELECT COUNT(*) FROM supervision_db_drill.sys_user;"
 mysql -u root -p -e "DROP DATABASE supervision_db_drill;"
 ```
 
-演练结论记录到运维台账：备份文件日期、表数量是否 24、耗时、是否可用。
+演练结论记录到运维台账：备份文件日期、表数量是否 31、耗时、是否可用。
 
 ---
 
@@ -516,6 +537,8 @@ ls -lh /opt/supervision/backups/ | tail -30
 
 `deploy.sh` 自动完成：备份旧 jar 到 `/opt/supervision/backups/*.bak` → 替换 jar 并 `chown` → `systemctl restart supervision` → 探活最多 60 秒。失败时会直接打印排查命令与回滚命令。
 
+> 若本次发版含数据库变更（如 2026-12-02 合并上线）：存量库须在第 6 步之前**依次执行 schema-field-workflow.sql 与 schema-safety-inspection.sql**（后者单独执行不补 project_id 列，project_id/category 由 field-workflow 补；两脚本均幂等可重复执行，需 DDL 权限用 root），完成后校验 31 张表；全新库走 schema.sql（31 表）+ schema-indexes.sql。
+
 发版后冒烟：
 
 ```bash
@@ -600,11 +623,11 @@ spring:
 
 | 脚本 | 用法 | 权限 | 幂等性 |
 | --- | --- | --- | --- |
-| `aliyun-init.sh` | `sudo bash aliyun-init.sh` | root | 是（用户/目录已存在则跳过） |
-| `init-database.sh` | `bash init-database.sh <schema.sql> <schema-indexes.sql>` | 需 MySQL root 密码 | **否**（索引脚本重复执行会报错） |
+| `aliyun-init.sh` | `sudo bash aliyun-init.sh`；方案 A：`sudo USE_RDS=1 bash aliyun-init.sh`（不装本机 MySQL，自动配 2G swap） | root | 是（用户/目录/swap 已存在则跳过） |
+| `init-database.sh` | `bash init-database.sh <schema.sql> <schema-indexes.sql>`；RDS：`DB_HOST=<内网地址> DB_ADMIN_USER=<高权限账号> bash ...` | 需 MySQL 管理账号密码（本机 root / RDS 高权限账号） | **否**（索引脚本重复执行会报错） |
 | `deploy.sh` | `sudo bash deploy.sh <新jar路径>` | root | 是 |
-| `backup.sh` | `sudo bash backup.sh`（依赖 `.backup.cnf`） | 可读 cnf 的用户 | 是 |
-| `restore.sh` | `bash restore.sh <备份文件>`，需输入 `YES` + root 密码 | 需 MySQL root 密码 | 是（覆盖式） |
+| `backup.sh` | `sudo bash backup.sh`（依赖 `.backup.cnf`；RDS 场景 host 填内网地址） | 可读 cnf 的用户 | 是 |
+| `restore.sh` | `bash restore.sh <备份文件>`，需输入 `YES` + 高权限账号密码；RDS：`DB_HOST=... DB_ADMIN_USER=... bash ...` | 需 MySQL 高权限账号密码（本机 root / RDS 控制台高权限账号） | 是（覆盖式） |
 | `supervision.service` | `cp` 到 `/etc/systemd/system/` 后 `daemon-reload` + `enable` | root | — |
 | `nginx-supervision.conf` | 替换域名后 `cp` 到 `/etc/nginx/conf.d/supervision.conf` | root | — |
 | `supervision.env.example` | `cp` 为 `/opt/supervision/backend/supervision.env` 并 `chmod 600` | root | — |

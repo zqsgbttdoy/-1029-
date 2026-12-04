@@ -16,6 +16,9 @@ import java.util.*;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ProjectAccessService {
+    public static final String SUPERVISION = "监理";
+    public static final String SAFETY_INSURANCE = "安责险";
+
     private final EntityManager em;
 
     public User currentUser() {
@@ -37,8 +40,14 @@ public class ProjectAccessService {
     }
 
     public List<Long> projectIds(boolean reviewOnly) {
+        return projectIds(reviewOnly, null);
+    }
+
+    public List<Long> projectIds(boolean reviewOnly, String category) {
         User user = currentUser();
-        List<Project> projects = activeProjects();
+        List<Project> projects = activeProjects().stream()
+                .filter(p -> category == null || category.equals(p.getCategory()))
+                .toList();
         if (isAdmin()) return projects.stream().map(Project::getId).toList();
         Map<Long, ProjectMember> memberships = new HashMap<>();
         em.createQuery("select m from ProjectMember m where m.userId=:uid", ProjectMember.class)
@@ -142,6 +151,17 @@ public class ProjectAccessService {
         if (projectId == null || !projectIds(false).contains(projectId)) throw new BusinessException(403, "无权访问该项目");
     }
 
+    /** 记录类功能除项目授权外，还必须匹配项目类别，防止绕过前端直接跨板块写入或读取。 */
+    public Project requireCategory(Long projectId, String category) {
+        requireRead(projectId);
+        Project project = em.find(Project.class, projectId);
+        if (project == null || "inactive".equals(project.getStatus())) throw new BusinessException(404, "项目不存在");
+        if (!category.equals(project.getCategory())) {
+            throw new BusinessException(400, "该项目不属于“" + category + "”类别，不能用于当前功能");
+        }
+        return project;
+    }
+
     public boolean canReview(Long projectId) { return projectIds(true).contains(projectId); }
 
     public void requireEdit(Long projectId, Long authorId) {
@@ -155,8 +175,57 @@ public class ProjectAccessService {
     }
 
     public Predicate scope(Root<?> root, CriteriaBuilder cb) {
-        List<Long> ids = projectIds(false);
+        return scope(root, cb, null);
+    }
+
+    public Predicate scope(Root<?> root, CriteriaBuilder cb, String category) {
+        List<Long> ids = projectIds(false, category);
         return ids.isEmpty() ? cb.disjunction() : root.get("projectId").in(ids);
+    }
+
+    /** 安责险历史问卷没有项目归属，保留原有可见性；新记录必须落在获授权的安责险项目上。 */
+    public Predicate scopeOrUnassigned(Root<?> root, CriteriaBuilder cb, String category) {
+        return cb.or(cb.isNull(root.get("projectId")), scope(root, cb, category));
+    }
+
+    /** 人员列表读取范围：管理员不限；其他人限本人＋共享可见项目的人员（显式成员优先，兼容负责人与旧所属项目字段） */
+    public Predicate userScope(Root<User> root, CriteriaQuery<?> query, CriteriaBuilder cb) {
+        if (isAdmin()) return cb.conjunction();
+        Long selfId = currentUser().getId();
+        List<Long> ids = projectIds(false);
+        if (ids.isEmpty()) return cb.equal(root.get("id"), selfId);
+        Subquery<Long> memberSub = query.subquery(Long.class);
+        Root<ProjectMember> member = memberSub.from(ProjectMember.class);
+        memberSub.select(member.get("userId"))
+                .where(cb.and(member.get("projectId").in(ids), cb.isTrue(member.get("enabled"))));
+        Subquery<Long> managerSub = query.subquery(Long.class);
+        Root<Project> project = managerSub.from(Project.class);
+        managerSub.select(project.get("managerId")).where(project.get("id").in(ids));
+        return cb.or(cb.equal(root.get("id"), selfId),
+                root.get("projectId").in(ids),
+                root.get("id").in(memberSub),
+                root.get("id").in(managerSub));
+    }
+
+    /** 人员详情读取范围：管理员不限；本人恒可见；其他人须与调用者共享可见项目，否则 403 */
+    public void requireUserVisible(User target) {
+        if (isAdmin()) return;
+        User me = currentUser();
+        if (Objects.equals(target.getId(), me.getId())) return;
+        List<Long> ids = projectIds(false);
+        if (!ids.isEmpty()) {
+            Map<Long, ProjectMember> memberships = new HashMap<>();
+            em.createQuery("select m from ProjectMember m where m.userId=:uid", ProjectMember.class)
+                    .setParameter("uid", target.getId()).getResultList().forEach(m -> memberships.put(m.getProjectId(), m));
+            for (Project p : activeProjects()) {
+                if (!ids.contains(p.getId())) continue;
+                ProjectMember member = memberships.get(p.getId());
+                boolean belongs = member != null ? member.isEnabled()
+                        : Objects.equals(p.getManagerId(), target.getId()) || Objects.equals(target.getProjectId(), p.getId());
+                if (belongs) return;
+            }
+        }
+        throw new BusinessException(403, "无权查看该人员信息");
     }
 
     /** 参会人员候选：项目读取权限内可见；显式成员行优先，无成员行时兼容负责人及旧所属项目。 */

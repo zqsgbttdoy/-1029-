@@ -1,0 +1,66 @@
+{
+  "results": [
+    {
+      "name": "隔离验收项目创建成功",
+      "ok": true,
+      "detail": 1
+    },
+    {
+      "name": "检查人签字页全屏展示",
+      "ok": true,
+      "detail": {
+        "w": 1440,
+        "h": 1000,
+        "vw": 1440,
+        "vh": 1000,
+        "title": "检查人签字确认"
+      }
+    },
+    {
+      "name": "空白签字不能确认",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "提交后详情显示检查人签字",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "签字后可下载 Excel",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "服务告知单生成有效 DOCX",
+      "ok": true,
+      "detail": 31503
+    },
+    {
+      "name": "客户企业名称与签字已保存",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "微信发送调用系统文件分享",
+      "ok": true,
+      "detail": {
+        "files": 1,
+        "name": "安责险签字告知单验收1796190708163-安责险服务告知单.docx",
+        "size": 57731
+      }
+    },
+    {
+      "name": "375px签字页全屏且无横向溢出",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "浏览器无未捕获脚本错误",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "errors": [],
+  "recordId": 1
+}

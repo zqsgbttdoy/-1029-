@@ -1,0 +1,34 @@
+{
+  "results": [
+    {
+      "name": "冒烟1 登录成功跳转仪表盘",
+      "ok": true,
+      "detail": {
+        "url": "/index.html"
+      }
+    },
+    {
+      "name": "冒烟2 仪表盘统计卡与侧栏渲染",
+      "ok": true,
+      "detail": {
+        "menus": 27
+      }
+    },
+    {
+      "name": "冒烟3 项目台账列表含新建监理项目",
+      "ok": true,
+      "detail": {
+        "pid": 17
+      }
+    },
+    {
+      "name": "冒烟4a 日常巡检新建保存草稿入列表",
+      "ok": true,
+      "detail": {
+        "id": 5,
+        "status": "draft"
+      }
+    }
+  ],
+  "error": "Error: wait timeout: daily edit save toast\n    at Session.waitFor (E:\\希地工作\\trae 文件保存\\完整版-监理 - qoder\\测试工作区\\合并上线验收-20261202\\smoke-core.cjs:43:11)\n    at async main (E:\\希地工作\\trae 文件保存\\完整版-监理 - qoder\\测试工作区\\合并上线验收-20261202\\smoke-core.cjs:106:3)"
+}

@@ -1,0 +1,353 @@
+[P0] 监理现场管理系统 · 软件安装操作指南（零基础版）
+[P1] 📄 本文依据：《内网部署操作指南-零基础版.docx》第 1 步"安装三个软件"及准备清单整理。  
+[P2] 👤 适用对象：完全不懂技术的办公室管理员，只需会"双击、点下一步、复制粘贴"。  
+[P3] ⏱️ 总耗时：约 20~30 分钟（不含下载等待）。  
+[P4] ✅ 装完标准：三条验证命令全部通过，即可继续部署指南的"第 2 步：生成后端程序包"。
+[P5] 一、结论：需要安装的软件清单
+[P6] 该文件中明确提到、且必须安装的软件共 3 个：
+[P7] 序号
+[P8] 软件名称
+[P9] 版本（认准）
+[P10] 安装包类型
+[P11] 作用（通俗说）
+[P12] 1
+[P13] Temurin JDK
+[P14] 17（LTS）
+[P15] `.msi`（x64）
+[P16] 让电脑能运行系统的"后厨程序"（后端）
+[P17] 2
+[P18] MySQL Community Server
+[P19] 8.0.x
+[P20] `.msi`（Windows Installer）
+[P21] 数据的"永久档案柜"，关机数据不丢
+[P22] 3
+[P23] Node.js
+[P24] LTS 长期支持版
+[P25] `.msi`（x64）
+[P26] 运行 8081 网页入口的"页面小助手"
+[P27] 建议安装顺序：JDK 17 → MySQL 8.0 → Node.js（顺序不影响结果，但按此顺序便于逐步验证）。
+[P28] 文件中提到、但不需要安装的程序
+[P29] 名称
+[P30] 为什么不用装
+[P31] PowerShell
+[P32] Windows 10/11 自带；用于生成密钥、放行防火墙
+[P33] 浏览器（Edge / Chrome）
+[P34] Windows 自带 Edge 即可访问系统
+[P35] mysql.exe（MySQL 客户端）
+[P36] 装 MySQL 时自动附带，无需单独安装
+[P37] 一键启动.bat / 停止服务.bat / 启动内网正式服务.ps1
+[P38] 项目自带脚本，不是软件，无需安装
+[P39] Maven / Git / Docker / Tomcat / Redis / Python
+[P40] 全文未提及，本部署方案也不需要它们
+[P41] ⚠️ 重要提醒：请只从下面给出的官方网站下载。不要从"软件下载站/高速下载器"获取，避免捆绑广告或病毒。
+[P42] 二、安装前 5 分钟准备
+[P43] 检查项
+[P44] 怎么做
+[P45] 确认标准
+[P46] 确认是 64 位 Windows
+[P47] 右键"此电脑"→ 属性 → 看"系统类型"
+[P48] 显示"64 位操作系统"
+[P49] 有管理员权限
+[P50] 安装时需要点"是"允许
+[P51] 能正常弹出安装向导
+[P52] 电脑能上网
+[P53] 下载 3 个安装包
+[P54] 浏览器能打开官网
+[P55] 准备纸和笔
+[P56] 记录 1 个关键密码
+[P57] 写下 MySQL 的 root 密码
+[P58] 关闭占用安装的程序
+[P59] 关闭正在运行的 MySQL/旧版 Java
+[P60] 避免文件被占用
+[P61] 安装前必须知道的一件事：每装完一个软件，验证时一定要"新开一个命令行窗口"。  
+[P62] 旧窗口不会自动读取新的环境设置，容易出现"明明装好了却提示找不到命令"的假故障。
+[P63] 📷 `[截图占位：右键"此电脑"→属性→系统类型显示 64 位]`
+[P64] 三、软件 1：Temurin JDK 17
+[P65] 3.1 官方下载
+[P66] 下载页：https://adoptium.net/temurin/releases/?version=17
+[P67] 官网首页：https://adoptium.net
+[P68] 在下载页按下面 4 项选择（点筛选框即可）：
+[P69] 筛选项
+[P70] 选择
+[P71] Version
+[P72] 17 - LTS
+[P73] Operating System
+[P74] Windows
+[P75] Architecture
+[P76] x64
+[P77] Package Type
+[P78] JDK
+[P79] Installer Type
+[P80] MSI
+[P81] 然后点击 `.msi` 文件下载（约 180MB）。
+[P82] 📷 `[截图占位：Adoptium 下载页筛选 Version 17 / Windows / x64 / JDK / MSI]`
+[P83] 3.2 安装步骤
+[P84] 1. 双击下载好的 `OpenJDK17U-jdk_x64_windows_hotspot_17.x.x.msi`。
+[P85] 2. 出现欢迎页 → 点 Next。
+[P86] 3. 许可协议页 → 选中 I accept the terms in the License Agreement → 点 Next。
+[P87] 4. 安装位置页 → 保持默认（`C:\Program Files\Eclipse Adoptium\...`）→ 点 Next。
+[P88] 5. 自定义安装项页（关键页） → 在功能树里找到并确认勾选：
+[P89] ✅ Add to PATH（加入系统路径）
+[P90] ✅ Set JAVA_HOME variable（设置 JAVA_HOME，本页最重要）
+[P91] ✅ JavaSoft (Oracle) registry keys（保持默认勾选即可）
+[P92] 6. 点 Install → 等待进度条完成 → 点 Finish。
+[P93] 📷 `[截图占位：JDK 自定义安装项页，Set JAVA_HOME variable 已勾选]`
+[P94] 3.3 关键勾选项说明
+[P95] 勾选项
+[P96] 作用（比喻）
+[P97] 是否必须
+[P98] Set JAVA_HOME variable
+[P99] 给系统立一块"Java 住址牌"，启动脚本靠它找到 Java
+[P100] 必须勾选
+[P101] Add to PATH
+[P102] 让你在任何文件夹都能直接输入 `java` 命令
+[P103] 必须勾选（默认已选）
+[P104] JavaSoft registry keys
+[P105] 让部分老软件能识别 Java
+[P106] 建议保持默认
+[P107] ❌ 如果这一页没有勾 Set JAVA_HOME：系统后面会提示"未找到 java 命令"，需要重装或手动配置。
+[P108] 3.4 安装完成验证
+[P109] 新开一个命令行窗口：按 `Win+R` → 输入 `cmd` → 回车 → 输入：
+[P110] java -version
+[P111] ✅ 成功：显示类似  
+[P112] `openjdk version "17.0.x" 2024-xx-xx`  
+[P113] （只要主版本号是 17 即正确）
+[P114] ❌ 失败与处理：
+[P115] 现象
+[P116] 原因
+[P117] 处理
+[P118] 提示"不是内部或外部命令"
+[P119] 没勾 Add to PATH / 没开新窗口
+[P120] 新开 cmd 再试；仍不行则重装并勾选两项
+[P121] 显示的是 8/11/21 等其他版本
+[P122] 电脑里有多个 Java，旧版本排在前面
+[P123] 卸载旧版，或重装 JDK 17 后重启电脑
+[P124] 安装时提示权限不足
+[P125] 当前账户不是管理员
+[P126] 右键安装包 →"以管理员身份运行"
+[P127] 四、软件 2：MySQL Community Server 8.0
+[P128] 4.1 官方下载
+[P129] 下载页：https://dev.mysql.com/downloads/installer/
+[P130] 页面上有两个版本，建议选体积大的离线包（约 300~450MB）：
+[P131] ✅ `mysql-installer-community-8.0.xx.msi`（离线完整包，推荐，下载一次不依赖网络）
+[P132] `mysql-installer-web-community-8.0.xx.msi`（在线安装包，安装过程还要联网，容易失败）
+[P133] 选择后点 Download；页面若提示登录，点下方 "No thanks, just start my download." 直接下载。
+[P134] 📷 `[截图占位：MySQL 下载页两个 Installer 选项与 "No thanks" 链接]`
+[P135] 4.2 安装步骤
+[P136] 1. 双击 `mysql-installer-community-8.0.xx.msi`。
+[P137] 2. Choosing a Setup Type（选择安装类型） 页 → 选择 Server only（仅服务器） → 点 Next。
+[P138] 3. 摘要页 → 点 Execute → 等待"安装成功" → 点 Next。
+[P139] 4. 进入 Configuration（配置向导），按下面 5 页逐页设置。
+[P140] 第 1 页：Type and Networking（类型与网络）
+[P141] Config Type：Development Computer（开发机）
+[P142] ✅ 勾选 TCP/IP
+[P143] Port：3306（保持默认）
+[P144] X Protocol Port：33060（保持默认）
+[P145] 点 Next
+[P146] 第 2 页：Authentication Method（认证方式）
+[P147] 选择 ✅ Use Strong Password Encryption for Authentication (RECOMMENDED)（推荐）
+[P148] 点 Next
+[P149] 第 3 页：Accounts and Roles（账户与角色） ⭐ 最关键
+[P150] MySQL Root Password：设置 root 超级管理员密码
+[P151] Repeat Password：再输一遍
+[P152] 🔑 务必把密码抄在纸上！ 后面建数据库、日常维护都要用
+[P153] （下方"MySQL User Accounts"不用添加，直接下一步）
+[P154] 点 Next
+[P155] 第 4 页：Windows Service（Windows 服务）
+[P156] ✅ Configure MySQL Server as a Windows Service（注册为系统服务）
+[P157] Windows Service Name：MySQL80（保持默认）
+[P158] ✅ Start the MySQL Server at System Startup（开机自动启动）
+[P159] 点 Next
+[P160] 第 5 页：Apply Configuration（应用配置）
+[P161] 点 Execute → 全部显示绿色对勾 → 点 Finish → 点 Next → Finish 结束。
+[P162] 📷 `[截图占位：Accounts and Roles 页设置 root 密码；Windows Service 页勾选开机自启]`
+[P163] 4.3 关键勾选项说明
+[P164] 页面
+[P165] 关键项
+[P166] 为什么重要
+[P167] 是否必须
+[P168] Setup Type
+[P169] Server only
+[P170] 只装数据库服务，不装用不到的 Workbench 等组件
+[P171] 推荐
+[P172] Type and Networking
+[P173] Port 3306
+[P174] 系统默认连接这个"房间号"，改动会导致连不上
+[P175] 必须保持 3306
+[P176] Authentication Method
+[P177] Strong Password Encryption
+[P178] MySQL 8 默认加密方式，兼容本系统
+[P179] 必须选推荐项
+[P180] Accounts and Roles
+[P181] root 密码
+[P182] 数据库总钥匙，忘了非常麻烦
+[P183] 必须记录
+[P184] Windows Service
+[P185] Start at System Startup
+[P186] 电脑重启后数据库自动恢复，否则系统连不上库
+[P187] 必须勾选
+[P188] 4.4 安装完成验证
+[P189] 验证 A：服务是否在运行
+[P190] 1. 按 `Win+R` → 输入 `services.msc` → 回车。
+[P191] 2. 在列表中找到 MySQL80。
+[P192] 3. 查看"状态"列应为 正在运行，"启动类型"为 自动。
+[P193] 验证 B：能否用 root 登录
+[P194] 新开 cmd，执行（`-p` 后不写密码，回车后再输入 root 密码）：
+[P195] "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" -u root -p
+[P196] ✅ 成功：出现 `mysql>` 提示符 → 输入 `exit` 回车退出。  
+[P197] （如果安装到了其他盘，把路径换成你的实际路径）
+[P198] ❌ 失败与处理：
+[P199] 现象
+[P200] 原因
+[P201] 处理
+[P202] 找不到 `mysql.exe`
+[P203] 安装路径不同
+[P204] 到 `C:\Program Files\MySQL\` 下找 `bin\mysql.exe`，或开始菜单搜 mysql
+[P205] 提示 `Access denied`
+[P206] root 密码输错
+[P207] 重新输入；确认大小写/输入法
+[P208] 服务列表没有 MySQL80
+[P209] 安装时未配置服务
+[P210] 重新运行安装包 → 选 Reconfigure 重新配置
+[P211] 3306 端口被占用
+[P212] 电脑里已有其他 MySQL
+[P213] 卸载旧版 MySQL，或改装到其他端口（需同步改系统配置，建议找技术同事）
+[P214] 忘记 root 密码
+[P215] 未记录
+[P216] 重新运行安装包 → Reconfigure → 重设密码（会要求验证或重装，所以务必先记录）
+[P217] 五、软件 3：Node.js（LTS）
+[P218] 5.1 官方下载
+[P219] 下载页：https://nodejs.org/en/download
+[P220] 选择 LTS（长期支持版） → Windows Installer (.msi) → 64-bit
+[P221] 文件名形如 `node-v22.x.x-x64.msi`（约 30MB）
+[P222] ⚠️ 不要选 "Current（最新尝鲜版）"，请认准 LTS。
+[P223] 📷 `[截图占位：Node.js 下载页 LTS / Windows Installer (.msi) 64-bit]`
+[P224] 5.2 安装步骤
+[P225] 1. 双击 `node-v22.x.x-x64.msi`。
+[P226] 2. 欢迎页 → Next。
+[P227] 3. 许可协议 → 勾选 I accept the terms in the License Agreement → Next。
+[P228] 4. 安装位置 → 保持默认（`C:\Program Files\nodejs\`）→ Next。
+[P229] 5. Custom Setup（自定义安装项） → 保持默认，确认：
+[P230] ✅ Node.js runtime
+[P231] ✅ npm package manager
+[P232] ✅ Add to PATH
+[P233] 6. Tools for Native Modules 页 → 不要勾选（本系统不需要编译原生模块，勾选会额外下载几个 GB 的工具）→ Next。
+[P234] 7. 点 Install → 完成后 Finish。
+[P235] 📷 `[截图占位：Node.js Custom Setup 页；Tools for Native Modules 不勾选]`
+[P236] 5.3 关键勾选项说明
+[P237] 勾选项
+[P238] 作用
+[P239] 是否必须
+[P240] Add to PATH
+[P241] 让系统能直接识别 `node` 命令
+[P242] 必须勾选（默认已选）
+[P243] npm package manager
+[P244] 随 Node 一起安装的包管理工具（本系统页面服务需要）
+[P245] 保持默认
+[P246] Tools for Native Modules
+[P247] 自动安装 Python/VS 编译工具，体积巨大
+[P248] 不要勾选（本系统用不到）
+[P249] 5.4 安装完成验证
+[P250] 新开一个 cmd 窗口，依次执行：
+[P251] node -v
+[P252] npm -v
+[P253] ✅ 成功：分别显示版本号，例如  
+[P254] `v22.11.0`  
+[P255] `10.9.0`
+[P256] ❌ 失败与处理：
+[P257] 现象
+[P258] 原因
+[P259] 处理
+[P260] 提示"不是内部或外部命令"
+[P261] 没勾 Add to PATH / 没开新窗口
+[P262] 新开 cmd；仍不行则重新运行安装包选 Repair
+[P263] 版本显示为 Current 版
+[P264] 下载错了安装包
+[P265] 卸载后重新下载 LTS 版
+[P266] 安装过程中卡在 Tools 下载
+[P267] 误勾了 Tools for Native Modules
+[P268] 取消/跳过；该页不勾选即可
+[P269] 六、三个软件装完后的总验收
+[P270] 新开一个 cmd 窗口，依次执行下面三条命令，对照期望结果：
+[P271] 序号
+[P272] 命令
+[P273] 期望输出
+[P274] 通过
+[P275] 1
+[P276] `java -version`
+[P277] `openjdk version "17.x.x"`
+[P278] ☐
+[P279] 2
+[P280] `"C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" --version`
+[P281] `mysql  Ver 8.0.x ...`
+[P282] ☐
+[P283] 3
+[P284] `node -v`
+[P285] `v20.x` / `v22.x` 等
+[P286] ☐
+[P287] 再确认一项：`Win+R` → `services.msc` → MySQL80 状态为"正在运行"、启动类型"自动"。 ☐
+[P288] ✅ 三项命令 + 服务状态全部通过 → 软件安装阶段完成，可以继续《内网部署操作指南》的第 2 步：生成后端程序包（双击「一键启动.bat」）。  
+[P289] ❌ 任一不通过 → 先按对应软件的"失败与处理"表排查，不要急着进入下一步。
+[P290] 📷 `[截图占位：cmd 中三条命令全部成功的画面]`
+[P291] 七、安装阶段常见问题速查表
+[P292] 现象
+[P293] 最可能原因
+[P294] 处理办法
+[P295] 双击安装包没反应 / 提示权限不足
+[P296] 当前账户非管理员
+[P297] 右键安装包 →"以管理员身份运行"
+[P298] 安装到一半失败、卡住
+[P299] 网络不稳 / 安装包不完整
+[P300] 用离线完整包（MySQL 选 community 版）重新下载安装
+[P301] 装完 cmd 仍提示"不是内部或外部命令"
+[P302] 环境变量未生效
+[P303] 新开 cmd；仍不行则重启电脑；再不行重装并勾选 PATH
+[P304] `java -version` 显示旧版本
+[P305] 电脑有多个 Java
+[P306] 卸载旧版 Java，重启后再验证
+[P307] MySQL 装完系统连不上
+[P308] MySQL80 服务未启动
+[P309] `services.msc` → MySQL80 → 右键"启动"，并设为"自动"
+[P310] 3306 端口被占用
+[P311] 已有其他 MySQL 实例
+[P312] 卸载旧实例，或找技术同事更换端口
+[P313] 忘记 MySQL root 密码
+[P314] 未记录
+[P315] 重跑安装包 → Reconfigure 重设；务必先写纸上
+[P316] 中文用户名导致安装异常
+[P317] 安装路径含中文/特殊字符
+[P318] 安装到默认英文路径（`C:\Program Files\...`）
+[P319] 杀毒软件拦截安装
+[P320] 安全软件误报
+[P321] 临时允许本次安装，装完恢复防护
+[P322] Node 安装卡在下载工具
+[P323] 误勾 Tools for Native Modules
+[P324] 取消该勾选，仅装 Node + npm
+[P325] 八、安全与记录提醒
+[P326] 🔐 MySQL root 密码只写在纸上/密码本里，不要贴在显示器上，也不要发到群里。
+[P327] 📦 三个安装包建议保留，方便以后换电脑或重装。
+[P328] 🚫 安装完成后不需要额外开放任何端口；数据库只允许本机访问（部署指南第 6 步只放行 8081）。
+[P329] ✅ 始终从本文给出的官方域名下载：`adoptium.net`、`dev.mysql.com`、`nodejs.org`。
+[P330] 九、一页纸安装速查卡（可打印）
+[P331] ┌──────────────────────────────────────────────────────────────┐
+[P332] │  监理系统 · 软件安装 3 件套 速查                                 │
+[P333] ├──────────────────────────────────────────────────────────────┤
+[P334] │ ① Temurin JDK 17        adoptium.net/temurin/releases         │
+[P335] │    Windows / x64 / JDK / MSI                                  │
+[P336] │    ★ 必勾：Set JAVA_HOME variable + Add to PATH              │
+[P337] │    验证：java -version → openjdk version "17.x"              │
+[P338] │                                                              │
+[P339] │ ② MySQL Community 8.0   dev.mysql.com/downloads/installer     │
+[P340] │    选 community 离线包 → Server only → 端口 3306             │
+[P341] │    ★ 必做：设置 root 密码(抄纸上) + 勾选开机自启               │
+[P342] │    验证：services.msc 中 MySQL80 正在运行；mysql -u root -p   │
+[P343] │                                                              │
+[P344] │ ③ Node.js LTS           nodejs.org/en/download                │
+[P345] │    Windows Installer (.msi) 64-bit → 保持默认                 │
+[P346] │    ★ 不勾：Tools for Native Modules                          │
+[P347] │    验证：node -v / npm -v                                     │
+[P348] ├──────────────────────────────────────────────────────────────┤
+[P349] │  不需要装：Maven · Git · Docker · Tomcat · Redis · Python     │
+[P350] │  PowerShell / 浏览器 / mysql.exe 都是自带或随装，无需单独安装   │
+[P351] │  每次验证前：务必新开一个 cmd 窗口！                            │
+[P352] └──────────────────────────────────────────────────────────────┘

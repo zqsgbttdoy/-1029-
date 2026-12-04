@@ -36,11 +36,12 @@ public class FieldRecordService {
     private final DiaryReferenceService diaryReferences;
     private final FieldRecordVisibility visibility;
     private final DiaryAttachmentService diaryAttachments;
+    private final PagePermissionService pagePermissions;
 
     @Transactional(readOnly = true)
     public PageResult<? extends FieldRecord> list(FieldRecordKind kind, int pageNum, int pageSize, Long projectId,
                                                  String code, String status, LocalDate from, LocalDate to, Long authorId) {
-        if (projectId != null) access.requireRead(projectId);
+        if (projectId != null) access.requireCategory(projectId, ProjectAccessService.SUPERVISION);
         if (from != null && to != null && from.isAfter(to)) throw new BusinessException("开始日期不能晚于结束日期");
         pageNum = PageUtils.normalizePageNum(pageNum);
         pageSize = PageUtils.normalizePageSizeForStats(pageSize);
@@ -134,7 +135,8 @@ public class FieldRecordService {
                 if (previous != null) return replay(kind, previous, fingerprint);
                 FieldRecord record = candidate(kind, input, null);
                 if (record instanceof SupervisionDiary diary) diary.setRelatedAttachmentIds("[]");
-                access.requireRead(record.getProjectId());
+                access.requireCategory(record.getProjectId(), ProjectAccessService.SUPERVISION);
+                requireLogWrite(kind);
                 bean(record).setPropertyValue(kind.getAuthorField(), access.currentUser().getId());
                 record.setStatus("draft");
                 record.setRequestKey(key);
@@ -193,6 +195,7 @@ public class FieldRecordService {
     public FieldRecord update(FieldRecordKind kind, Long id, Map<String, Object> input, Long version) {
         FieldRecord record = locked(kind, id, version);
         requireEditable(kind, record);
+        requireLogWrite(kind);
         FieldRecord candidate = candidate(kind, input, record);
         if (!Objects.equals(record.getProjectId(), candidate.getProjectId())) throw new BusinessException(400, "已有记录不能更换项目");
         if (kind.retainsSubmittedVersions() && record.getSourceRecordId() != null
@@ -216,6 +219,7 @@ public class FieldRecordService {
     public FieldRecord submit(FieldRecordKind kind, Long id, Long version) {
         FieldRecord record = locked(kind, id, version);
         requireEditable(kind, record);
+        requireLogWrite(kind);
         applyRequestedStatus(kind, record, "submitted");
         em.flush();
         event(kind, record, "submit", null);
@@ -248,6 +252,7 @@ public class FieldRecordService {
     public void delete(FieldRecordKind kind, Long id, Long version) {
         FieldRecord record = locked(kind, id, version);
         requireEditable(kind, record);
+        requireLogWrite(kind);
         if (kind == FieldRecordKind.DAILY && !Set.of("draft", "recorded", "submitted", "pending").contains(record.getStatus()))
             throw new BusinessException(409, "只能删除本人草稿或已保存的日常巡检记录；已审核的历史记录不可删除");
         if (record instanceof SupervisionDiary diary) diaryAttachments.detachAll(diary);
@@ -279,6 +284,12 @@ public class FieldRecordService {
         if (kind.retainsSubmittedVersions() && !"draft".equals(record.getStatus()))
             throw new BusinessException(409, "已提交版本已冻结，不可修改、删除或再次提交；被驳回后请建立下一版本");
         if (!Set.of("draft", "rejected").contains(record.getStatus())) throw new BusinessException(409, "记录已提交或已审核，不能直接修改；已审核记录请建立修订稿");
+    }
+
+    /** D01/Major-1：LOG 全部写通道（创建/修改/提交/删除）统一受管账号页面权限守卫，撤权后不留残留写通道。 */
+    private void requireLogWrite(FieldRecordKind kind) {
+        if (kind == FieldRecordKind.LOG)
+            pagePermissions.requireForManagedUser(PagePermissionService.SUPERVISION_LOG, "没有监理日志写入权限");
     }
 
     private int businessVersion(FieldRecord record) {
@@ -447,7 +458,7 @@ public class FieldRecordService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> summary(Long projectId, LocalDate date) {
-        access.requireRead(projectId);
+        access.requireCategory(projectId, ProjectAccessService.SUPERVISION);
         Map<String, Object> result = new LinkedHashMap<>();
         for (FieldRecordKind kind : FieldRecordKind.values()) {
             Map<String, Long> counts = new LinkedHashMap<>();
@@ -466,7 +477,7 @@ public class FieldRecordService {
     }
 
     private List<SupervisionDiary> approvedDiaries(Long projectId, LocalDate date) {
-        access.requireRead(projectId);
+        access.requireCategory(projectId, ProjectAccessService.SUPERVISION);
         List<SupervisionDiary> sources = em.createQuery("select d from SupervisionDiary d where d.projectId=:pid and d.diaryDate=:date and d.status='approved' and not exists (select revision.id from SupervisionDiary revision where revision.sourceRecordId=d.id and revision.status='approved') order by d.authorId,d.id", SupervisionDiary.class)
                 .setParameter("pid", projectId).setParameter("date", date).setMaxResults(501).getResultList();
         if (sources.size() > 500) throw new BusinessException(400, "当日日记超过 500 份，请分工核对后人工整编，不进行截断取数");

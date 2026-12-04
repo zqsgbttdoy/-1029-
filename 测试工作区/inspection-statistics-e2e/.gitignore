@@ -1,0 +1,7 @@
+# 本机隔离验收的运行与构建产物
+/build-*/
+/build-pom.xml
+/build.json
+/runtime.json
+/fixtures.json
+/runs/

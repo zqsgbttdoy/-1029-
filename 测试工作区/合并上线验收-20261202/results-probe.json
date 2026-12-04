@@ -1,0 +1,326 @@
+{
+  "ts": 1796191052295,
+  "pSafety": 13,
+  "pSup": 14,
+  "pLegacy": 15,
+  "results": [
+    {
+      "name": "⑥未设类别旧项目API默认监理",
+      "ok": true,
+      "detail": {
+        "id": 15,
+        "category": "监理"
+      }
+    },
+    {
+      "name": "①安责险页项目下拉仅见安责险类别项目",
+      "ok": true,
+      "detail": {
+        "pSafety": 13,
+        "pSup": 14,
+        "pLegacy": 15,
+        "formOpts": [
+          "",
+          "13",
+          "1"
+        ],
+        "filterOpts": [
+          "",
+          "13",
+          "1"
+        ]
+      }
+    },
+    {
+      "name": "②supervision-diary.html 反向过滤不见安责险项目",
+      "ok": true,
+      "detail": {
+        "sel": "#fwProject",
+        "opts": [
+          "",
+          "15",
+          "14"
+        ],
+        "pSafety": 13,
+        "pSup": 14,
+        "pLegacy": 15
+      }
+    },
+    {
+      "name": "②daily-inspection.html 反向过滤不见安责险项目",
+      "ok": true,
+      "detail": {
+        "sel": "#fwProject",
+        "opts": [
+          "",
+          "15",
+          "14"
+        ],
+        "pSafety": 13,
+        "pSup": 14,
+        "pLegacy": 15
+      }
+    },
+    {
+      "name": "②safety-log.html 反向过滤不见安责险项目",
+      "ok": true,
+      "detail": {
+        "sel": "#projectFilter",
+        "opts": [
+          "",
+          "15",
+          "14"
+        ],
+        "pSafety": 13,
+        "pSup": 14,
+        "pLegacy": 15
+      }
+    },
+    {
+      "name": "②supervision-notice.html 反向过滤不见安责险项目",
+      "ok": true,
+      "detail": {
+        "sel": "#projectSelect",
+        "opts": [
+          "",
+          "15",
+          "14"
+        ],
+        "pSafety": 13,
+        "pSup": 14,
+        "pLegacy": 15
+      }
+    },
+    {
+      "name": "②work-contact.html 反向过滤不见安责险项目",
+      "ok": true,
+      "detail": {
+        "sel": "#projectSelect",
+        "opts": [
+          "",
+          "15",
+          "14"
+        ],
+        "pSafety": 13,
+        "pSup": 14,
+        "pLegacy": 15
+      }
+    },
+    {
+      "name": "③跨类别projectId创建/查询全部400且提示类别",
+      "ok": true,
+      "detail": [
+        {
+          "label": "POST safety-inspections(监理项目)",
+          "status": 400,
+          "message": "该项目不属于“安责险”类别，不能用于当前功能"
+        },
+        {
+          "label": "GET safety-inspections?projectId=监理",
+          "status": 400,
+          "message": "该项目不属于“安责险”类别，不能用于当前功能"
+        },
+        {
+          "label": "GET daily-inspections?projectId=安责险",
+          "status": 400,
+          "message": "该项目不属于“监理”类别，不能用于当前功能"
+        },
+        {
+          "label": "POST daily-inspections(安责险项目)",
+          "status": 400,
+          "message": "该项目不属于“监理”类别，不能用于当前功能"
+        },
+        {
+          "label": "GET supervision-diaries?projectId=安责险",
+          "status": 400,
+          "message": "该项目不属于“监理”类别，不能用于当前功能"
+        },
+        {
+          "label": "GET safety-logs?projectId=安责险",
+          "status": 400,
+          "message": "该项目不属于“监理”类别，不能用于当前功能"
+        },
+        {
+          "label": "GET supervision-notices?projectId=安责险",
+          "status": 400,
+          "message": "该项目不属于“监理”类别，不能用于当前功能"
+        },
+        {
+          "label": "GET work-contacts?projectId=安责险",
+          "status": 400,
+          "message": "该项目不属于“监理”类别，不能用于当前功能"
+        }
+      ]
+    },
+    {
+      "name": "⑤admin恒放行创建安责险记录",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "recId": 17
+      }
+    },
+    {
+      "name": "④受管无权账号权限集不含page:safety-inspection",
+      "ok": true,
+      "detail": [
+        "page:inspection-problem-statistics"
+      ]
+    },
+    {
+      "name": "④受管无权账号安责险API全部403",
+      "ok": true,
+      "detail": [
+        {
+          "label": "templates",
+          "status": 403,
+          "message": "没有安责险巡检访问权限"
+        },
+        {
+          "label": "list",
+          "status": 403,
+          "message": "没有安责险巡检访问权限"
+        },
+        {
+          "label": "detail",
+          "status": 403,
+          "message": "没有安责险巡检访问权限"
+        },
+        {
+          "label": "create",
+          "status": 403,
+          "message": "没有安责险巡检访问权限"
+        },
+        {
+          "label": "delete",
+          "status": 403,
+          "message": "没有安责险巡检访问权限"
+        }
+      ]
+    },
+    {
+      "name": "④受管无权账号侧栏安责险菜单不可见",
+      "ok": true,
+      "detail": {
+        "exists": true,
+        "hidden": true
+      }
+    },
+    {
+      "name": "④授权后权限集含page:safety-inspection且模板200",
+      "ok": true,
+      "detail": {
+        "permsAfter": [
+          "page:inspection-problem-statistics",
+          "page:safety-inspection"
+        ],
+        "status": 200
+      }
+    },
+    {
+      "name": "④授权后侧栏安责险菜单可见",
+      "ok": true,
+      "detail": {
+        "exists": true,
+        "visible": true
+      }
+    },
+    {
+      "name": "④授权后安责险页可用（4分类渲染）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "⑤无角色旧账号沿用历史规则放行",
+      "ok": true,
+      "detail": {
+        "tpl": 200,
+        "create": 200,
+        "createMessage": "操作成功",
+        "detail": 200,
+        "del": 200
+      }
+    },
+    {
+      "name": "⑥未设类别旧项目可创建监理日常巡检",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "message": "操作成功",
+        "id": 3
+      }
+    },
+    {
+      "name": "探针数据全部清理",
+      "ok": true,
+      "detail": [
+        [
+          "record",
+          200
+        ],
+        [
+          "dailyLegacy",
+          200
+        ],
+        [
+          "managedUser",
+          200
+        ],
+        [
+          "legacyUser",
+          200
+        ],
+        [
+          "role",
+          200
+        ],
+        [
+          "pSafety",
+          200
+        ],
+        [
+          "pSup",
+          200
+        ],
+        [
+          "pLegacy",
+          200
+        ]
+      ]
+    }
+  ],
+  "cleanup": [
+    [
+      "record",
+      200
+    ],
+    [
+      "dailyLegacy",
+      200
+    ],
+    [
+      "managedUser",
+      200
+    ],
+    [
+      "legacyUser",
+      200
+    ],
+    [
+      "role",
+      200
+    ],
+    [
+      "pSafety",
+      200
+    ],
+    [
+      "pSup",
+      200
+    ],
+    [
+      "pLegacy",
+      200
+    ]
+  ]
+}

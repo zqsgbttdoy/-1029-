@@ -165,6 +165,7 @@ CREATE TABLE IF NOT EXISTS biz_project (
     build_unit  VARCHAR(200)                        COMMENT '建设单位（业主单位）',
     address     VARCHAR(500)                        COMMENT '项目地址',
     type        VARCHAR(50)                         COMMENT '项目类型',
+    category    VARCHAR(20)                         COMMENT '项目类别（监理/安责险）',
     status      VARCHAR(20)  DEFAULT 'active'       COMMENT '状态',
     start_date  DATE                                COMMENT '开始日期',
     end_date    DATE                                COMMENT '结束日期',
@@ -275,6 +276,7 @@ CREATE TABLE IF NOT EXISTS biz_work_contact (
     code          VARCHAR(50)  NOT NULL                COMMENT '联系单编号',
     project_id    BIGINT       NOT NULL                COMMENT '项目ID',
     contact_date  DATE         NOT NULL                COMMENT '联系日期',
+    deadline_date DATE                                 COMMENT '回复截止日期',
     author_id     BIGINT                              COMMENT '拟稿人ID',
     title         VARCHAR(200) NOT NULL                COMMENT '联系单标题',
     content       TEXT                                COMMENT '联系单内容',
@@ -636,6 +638,46 @@ CREATE TABLE IF NOT EXISTS biz_inspection_problem_location (
     KEY idx_problem_location_record (inspection_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 -- END PROJECT SPACE TABLES
+
+-- ============================================================
+-- 安责险巡检独立问卷
+-- ============================================================
+CREATE TABLE IF NOT EXISTS biz_safety_inspection (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(100) NOT NULL,
+    project_id BIGINT NULL,
+    category_code VARCHAR(30) NOT NULL,
+    category_name VARCHAR(50) NOT NULL,
+    inspection_time DATETIME NOT NULL,
+    location VARCHAR(200),
+    inspector VARCHAR(50) NOT NULL,
+    remark VARCHAR(1000),
+    start_photo_url VARCHAR(500),
+    start_photo_name VARCHAR(255),
+    latitude DOUBLE,
+    longitude DOUBLE,
+    location_accuracy DOUBLE,
+    location_captured_at DATETIME,
+    answers_json TEXT NOT NULL,
+    total_count INT NOT NULL,
+    hazard_count INT NOT NULL,
+    major_count INT NOT NULL,
+    na_count INT NOT NULL,
+    creator_id BIGINT NOT NULL,
+    creator_name VARCHAR(50) NOT NULL,
+    inspector_signature_url VARCHAR(500),
+    inspector_signature_name VARCHAR(255),
+    inspector_signed_at DATETIME,
+    customer_name VARCHAR(200),
+    customer_signature_url VARCHAR(500),
+    customer_signature_name VARCHAR(255),
+    customer_signed_at DATETIME,
+    create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_safety_inspection_category_time (category_code, inspection_time),
+    KEY idx_safety_inspection_creator (creator_id),
+    KEY idx_safety_inspection_project (project_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================
 -- 初始化数据

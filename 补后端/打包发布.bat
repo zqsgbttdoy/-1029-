@@ -61,7 +61,9 @@ copy /y "%JARFILE%" "%STAGING%\backend\" >nul
 
 copy /y "%ROOT%backend\src\main\resources\schema.sql" "%STAGING%\sql\" >nul
 copy /y "%ROOT%backend\src\main\resources\schema-indexes.sql" "%STAGING%\sql\" >nul
+copy /y "%ROOT%backend\src\main\resources\schema-field-workflow.sql" "%STAGING%\sql\" >nul
 copy /y "%ROOT%backend\src\main\resources\admin-full-permissions.sql" "%STAGING%\sql\" >nul
+copy /y "%ROOT%backend\src\main\resources\schema-safety-inspection.sql" "%STAGING%\sql\" >nul
 
 copy /y "%ROOT%*.html" "%STAGING%\frontend\" >nul
 xcopy /e /i /y "%ROOT%assets" "%STAGING%\frontend\assets" >nul
@@ -91,9 +93,9 @@ echo 发布包路径: %ZIPFILE%
 for %%A in ("%ZIPFILE%") do echo 文件大小: %%~zA 字节
 echo 内含清单概览:
 echo   backend\  - 后端可执行 jar 包
-echo   sql\      - schema.sql + schema-indexes.sql + admin-full-permissions.sql
-echo   frontend\ - 26 个静态 HTML 页面 + assets 静态资源目录
-echo   deploy\   - 8 个部署运维脚本与配置
+echo   sql\      - schema.sql + schema-indexes.sql + schema-field-workflow.sql + admin-full-permissions.sql + schema-safety-inspection.sql
+echo   frontend\ - 30 个静态 HTML 页面 + assets 静态资源目录
+echo   deploy\   - 9 个部署运维脚本与配置
 echo   docs\     - 5 份部署与运维文档
 echo ============================================================
 endlocal

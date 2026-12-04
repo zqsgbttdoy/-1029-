@@ -12,6 +12,8 @@ module.exports = {
     try {
       const data = C.parse(this.data.body.checklist);
       this.setData({ checkItems: data.items.map(item => Object.assign({}, item, { photos: item.photos || [], localMedia: this.data.media.filter(m => m.itemId === item.id && !m.problemId),
+        problemTypeIndex: Math.max(0, C.problemTypeOptions.findIndex(option => option.value === (item.problemType || ''))),
+        problemTypeLabel: item.problemType || '请选择问题类型',
         locationText: C.locationText(item), problemCount: item.problems.length, resultLocked: item.problems.length > 0 })), checkSummary: C.summary(data), checkError: '', resultOptions: Object.keys(C.results).map(key => ({ key, label: C.results[key] })) });
       this.renderProblemPanel();
       if (this.problemEdit && this.data.editable && wx.enableAlertBeforeUnload) wx.enableAlertBeforeUnload({ message: '问题尚未确认，请先确认或取消修改' });
@@ -32,6 +34,8 @@ module.exports = {
     const raw = C.stringify(merged);
     const checkItems = merged.items.map(item => Object.assign({}, item, { selected: !!this.selectedItems && this.selectedItems.has(item.id),
       photos: item.photos || [], localMedia: next.filter(m => m.itemId === item.id && !m.problemId),
+      problemTypeIndex: Math.max(0, C.problemTypeOptions.findIndex(option => option.value === (item.problemType || ''))),
+      problemTypeLabel: item.problemType || '请选择问题类型',
       locationText: C.locationText(item), problemCount: item.problems.length, resultLocked: item.problems.length > 0 }));
     this.setData({ body: Object.assign({}, this.data.body, { checklist: raw }), media: next, checkItems, checkSummary: C.summary(raw) });
     return this.persist();
@@ -105,6 +109,16 @@ module.exports = {
     if (!p || field !== 'description') return;
     p.description = e.detail.value;
     this.problemEdit.dirty = true; this.cacheProblemPanel();
+  },
+  problemTypeChange(e) {
+    if (!this.checklistWritable()) return;
+    try {
+      const data = C.parse(this.data.body.checklist), item = data.items.find(i => i.id === e.currentTarget.dataset.id);
+      const option = C.problemTypeOptions[Number(e.detail.value)];
+      if (!item || !option) return;
+      item.problemType = option.value;
+      this.applyChecklist(data);
+    } catch (e) { this.fail(e); }
   },
   openSpaces(e) {
     if (!this.checklistWritable()) return;

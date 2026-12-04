@@ -1,6 +1,6 @@
 /**
  * generate-tech-stack-onepager.js
- * 生成《监理现场管理系统 · 技术架构一页纸汇报》Word 文档。
+ * 生成《建筑现场管理系统 · 技术架构一页纸汇报》Word 文档。
  * 运行：node generate-tech-stack-onepager.js
  * 输出：../技术栈一页纸汇报.docx
  */
@@ -118,7 +118,7 @@ const doc = new Document({
     properties: { page: { margin: { top: 720, bottom: 720, left: 860, right: 860 } } },
     children: [
       // 标题
-      text([run('监理现场管理系统 · 技术架构一页纸', { bold: true, size: 34, color: '1E3A5F' })],
+      text([run('建筑现场管理系统 · 技术架构一页纸', { bold: true, size: 34, color: '1E3A5F' })],
         { align: AlignmentType.CENTER, after: 40 }),
       text([run('汇报材料 ｜ 版本信息均取自 pom.xml / application.yml 实测识别', { size: 18, color: '7A7A7A' })],
         { align: AlignmentType.CENTER, after: 160 }),

@@ -1,4 +1,4 @@
-[错误] 后端未能启动，请根据上方日志处理（常见：端口冲突、JDK 不完整、程序包损坏）。// 去掉英文副标题后的视觉与结构验收：独立 e2e（18130/18131）+ 无头 Edge（19232）
+// 去掉英文副标题后的视觉与结构验收：独立 e2e（18130/18131）+ 无头 Edge（19232）
 // 覆盖：全量页面无英文残留、登录页/欢迎页/侧栏单行标题布局、窄屏无溢出、浏览器无异常
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const BASE = 'http://127.0.0.1:18131', CDP_PORT = 19232;
@@ -70,7 +70,7 @@ const logoMetrics = `(()=>{const box=document.querySelector('.sidebar-logo'),h2=
     await s.navigate('welcome.html');
     await check('欢迎页顶栏只保留中文品牌名且垂直居中', async () => {
       const r = await s.eval(`(()=>{const b=document.querySelector('.topbar .brand'),n=b.querySelector('b'),r=b.getBoundingClientRect(),t=n.getBoundingClientRect();return {text:b.innerText.trim(),spans:b.querySelectorAll('span').length,fs:getComputedStyle(n).fontSize,offset:Math.round((t.top+t.bottom)/2-(r.top+r.bottom)/2)};})()`);
-      assert.ok(r.text.includes('监理现场管理系统'), r.text);
+      assert.ok(r.text.includes('建筑现场管理系统'), r.text);
       assert.ok(!r.text.includes(EN), r.text);
       assert.equal(r.spans, 0);
       assert.equal(r.fs, '17px');
@@ -85,7 +85,7 @@ const logoMetrics = `(()=>{const box=document.querySelector('.sidebar-logo'),h2=
     await check('登录卡片去掉英文后图标与标题留白均衡', async () => {
       const r = await s.eval(`(()=>{const box=document.querySelector('.login-logo'),h=box.querySelector('h1'),i=box.querySelector('.icon'),r=box.getBoundingClientRect(),t=h.getBoundingClientRect(),ir=i.getBoundingClientRect(),cs=getComputedStyle(h);return {paras:box.querySelectorAll('p').length,text:box.innerText.trim().replace(/\\s+/g,' '),gap:Math.round(t.top-ir.bottom),fs:cs.fontSize,mt:cs.marginTop,ls:cs.letterSpacing,mb:getComputedStyle(box).marginBottom};})()`);
       assert.equal(r.paras, 0);
-      assert.equal(r.text, '🏗️ 监理现场管理系统');
+      assert.equal(r.text, '🏗️ 建筑现场管理系统');
       assert.equal(r.fs, '21px');
       assert.equal(r.mt, '10px');
       assert.equal(r.ls, '1px');
@@ -103,11 +103,12 @@ const logoMetrics = `(()=>{const box=document.querySelector('.sidebar-logo'),h2=
     await s.wait(`!!window.App && !!App.getToken()`, '登录令牌');
     await s.wait(`!location.pathname.endsWith('login.html')`, '登录后跳转');
     await s.wait(`document.readyState==='complete' && !!document.querySelector('.sidebar-logo')`, '仪表盘侧栏渲染');
+    await s.wait(`getComputedStyle(document.documentElement).visibility !== 'hidden'`, '仪表盘身份校验完成');
     token = await s.eval('App.getToken()');
     await sleep(300);
     await check('仪表盘侧栏单行标题居中且字号/字距已放大', async () => {
       const r = await s.eval(logoMetrics);
-      assert.equal(r.text, '监理现场管理系统');
+      assert.equal(r.text, '建筑现场管理系统');
       assert.equal(r.paras, 0);
       assert.equal(r.padding, '22px/22px');
       assert.equal(r.fontSize, '17px');
@@ -122,7 +123,7 @@ const logoMetrics = `(()=>{const box=document.querySelector('.sidebar-logo'),h2=
     await s.navigate('sideline-inspection.html');
     await check('业务页侧栏同步去英文且布局一致', async () => {
       const r = await s.eval(logoMetrics);
-      assert.equal(r.text, '监理现场管理系统');
+      assert.equal(r.text, '建筑现场管理系统');
       assert.equal(r.paras, 0);
       assert.ok(Math.abs(r.topGap - r.bottomGap) <= 1, r.topGap + '/' + r.bottomGap);
       assert.equal(await s.eval(noEn), true);

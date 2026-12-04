@@ -297,6 +297,7 @@ body.fw-modal-open { overflow:hidden; }
 .ic-empty-mini { font-size:12px; color:#94A3B8; }
 .ic-field { display:block; min-width:0; font-size:13px; line-height:1.7; margin-bottom:10px; color:#475569; }
 .ic-field .fd-textarea { display:block; min-height:80px; margin-top:5px; padding:8px; }
+.ic-field .fd-select { display:block; max-width:100%; margin-top:5px; }
 .ic-table .fd-select { padding-left:8px; padding-right:24px; background-position:right 6px center; }
 .ic-results { padding:0; margin:0; border:0; min-width:0; }
 .ic-results legend { font-size:12px; color:#64748B; margin-bottom:8px; }

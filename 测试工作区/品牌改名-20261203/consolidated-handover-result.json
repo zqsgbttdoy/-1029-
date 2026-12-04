@@ -1,0 +1,22 @@
+{
+  "zip": "e:\\希地工作\\trae 文件保存\\完整版-监理 - qoder\\建筑现场管理系统-网管交付包-20261203.zip",
+  "bytes": 71088308,
+  "sha256": "6489ff3236c2b4761e048ba1146736d812bbc8c33dbb336096eb8a21677d1cad",
+  "files": [
+    "00-先看这里.txt",
+    "01-发布包-supervision-release-1.0.0.zip",
+    "02-部署交接清单-先读这份.md",
+    "03-软件安装操作指南-零基础版.docx",
+    "04-内网部署操作指南-零基础版.docx",
+    "05-生产环境部署指南.md",
+    "06-源码存档-supervision-source-1.0.0-20261203-r4.zip"
+  ],
+  "fingerprints": {
+    "01-发布包-supervision-release-1.0.0.zip": "044f16e8120e0db0aa099b1a086bb7f4369a34f847243812527a06f2e76c226b",
+    "02-部署交接清单-先读这份.md": "61f34537b59863d77ee51679449a750d5ad0c382491202df7887d7fb70852a86",
+    "03-软件安装操作指南-零基础版.docx": "e6d5eec216f91cfa9adf11b115bdb7c3e327dfab248e36e44d51ae4e79fca43d",
+    "04-内网部署操作指南-零基础版.docx": "003d137d14625e40285afd461b39f42153715bde9af3c3f2599a2e5006963e11",
+    "05-生产环境部署指南.md": "a51e380aa3af904b6cd307182e4b1b2fbb0f279029aca4f31fb52d92732bc202",
+    "06-源码存档-supervision-source-1.0.0-20261203-r4.zip": "86a0aa33057de1a1886f03cb1c594f3a05bf831e78c20d6c89105e7175917eb9"
+  }
+}

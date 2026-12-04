@@ -28,11 +28,12 @@ public class SupervisionMonthlyReportService {
     private final AttachmentAccessService attachmentAccess;
 
     public PageResult<SupervisionMonthlyReport> list(int pageNum, int pageSize, Long projectId, String code, String status) {
+        if (projectId != null) access.requireCategory(projectId, ProjectAccessService.SUPERVISION);
         pageNum = PageUtils.normalizePageNum(pageNum);
         pageSize = PageUtils.normalizePageSize(pageSize);
         Specification<SupervisionMonthlyReport> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
-            predicates.add(access.scope(root, cb));
+            predicates.add(access.scope(root, cb, ProjectAccessService.SUPERVISION));
             if (projectId != null) {
                 predicates.add(cb.equal(root.get("projectId"), projectId));
             }
@@ -54,12 +55,12 @@ public class SupervisionMonthlyReportService {
     public SupervisionMonthlyReport getById(Long id) {
         SupervisionMonthlyReport record = supervisionMonthlyReportRepository.findById(id)
                 .orElseThrow(() -> new BusinessException("监理月报不存在"));
-        access.requireRead(record.getProjectId());
+        access.requireCategory(record.getProjectId(), ProjectAccessService.SUPERVISION);
         return record;
     }
 
     public SupervisionMonthlyReport create(SupervisionMonthlyReportDTO dto) {
-        access.requireRead(dto.getProjectId());
+        access.requireCategory(dto.getProjectId(), ProjectAccessService.SUPERVISION);
         attachmentAccess.bind(dto.getProjectId(), dto.getPhotos(), dto.getAttachments());
         supervisionMonthlyReportRepository.findByCode(dto.getCode())
                 .filter(e -> !"inactive".equals(e.getStatus()))

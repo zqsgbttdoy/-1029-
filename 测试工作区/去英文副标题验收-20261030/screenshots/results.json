@@ -6,14 +6,14 @@
       "name": "26 个页面源码均无英文副标题残留",
       "pass": true,
       "detail": {
-        "pages": 27
+        "pages": 29
       }
     },
     {
       "name": "欢迎页顶栏只保留中文品牌名且垂直居中",
       "pass": true,
       "detail": {
-        "text": "🏗️\n监理现场管理系统",
+        "text": "🏗️\n建筑现场管理系统",
         "spans": 0,
         "fs": "17px",
         "offset": 0
@@ -24,7 +24,7 @@
       "pass": true,
       "detail": {
         "paras": 0,
-        "text": "🏗️ 监理现场管理系统",
+        "text": "🏗️ 建筑现场管理系统",
         "gap": 10,
         "fs": "21px",
         "mt": "10px",
@@ -36,8 +36,8 @@
       "name": "仪表盘侧栏单行标题居中且字号/字距已放大",
       "pass": true,
       "detail": {
-        "text": "监理现场管理系统",
-        "html": "\n            <h2>监理现场管理系统</h2>\n        ",
+        "text": "建筑现场管理系统",
+        "html": "\n            <h2>建筑现场管理系统</h2>\n        ",
         "paras": 0,
         "topGap": 22,
         "bottomGap": 23,
@@ -52,8 +52,8 @@
       "name": "业务页侧栏同步去英文且布局一致",
       "pass": true,
       "detail": {
-        "text": "监理现场管理系统",
-        "html": "<h2>监理现场管理系统</h2>",
+        "text": "建筑现场管理系统",
+        "html": "<h2>建筑现场管理系统</h2>",
         "paras": 0,
         "topGap": 22,
         "bottomGap": 23,

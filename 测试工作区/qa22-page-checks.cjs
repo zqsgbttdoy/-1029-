@@ -8,7 +8,7 @@ if (fs.existsSync(path.join(out, '页面脚本验证.json'))) throw new Error('�
 fs.mkdirSync(out, { recursive: true });
 const results = [];
 function check(page, title, valid, actual) { const r = { id: 'P' + String(results.length + 1).padStart(3, '0'), page, title, result: valid ? '通过' : '失败', actual }; results.push(r); console.log(r.id, r.result, page, title); }
-const pages = ['index', 'welcome', 'project-ledger', 'daily-inspection', 'sideline-inspection', 'supervision-notice', 'work-contact', 'supervision-diary', 'supervision-log', 'safety-log', 'meeting-minutes', 'supervision-monthly-report', 'sub-item-database', 'project-data-upload', 'diary-statistics', 'log-statistics', 'safety-log-statistics', 'diary-report', 'message-center', 'department-management', 'personnel-management', 'permission-settings', 'process-management', 'operation-log', 'work-standard-config', 'login'];
+const pages = ['index', 'welcome', 'project-ledger', 'building-management', 'daily-inspection', 'sideline-inspection', 'supervision-notice', 'work-contact', 'supervision-diary', 'supervision-log', 'safety-log', 'safety-inspection', 'meeting-minutes', 'supervision-monthly-report', 'sub-item-database', 'project-data-upload', 'file-reference', 'diary-statistics', 'log-statistics', 'safety-log-statistics', 'inspection-problem-statistics', 'diary-report', 'message-center', 'department-management', 'personnel-management', 'permission-settings', 'process-management', 'operation-log', 'work-standard-config', 'login'];
 function inline(page) { return Array.from(fs.readFileSync(path.join(root, page + '.html'), 'utf8').matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)).filter(m => !/\bsrc=/.test(m[1])).map(m => m[2]); }
 for (const page of pages) { try { const scripts = inline(page); scripts.forEach(s => new vm.Script(s)); check(page, '内联JavaScript语法检查', true, { scripts: scripts.length }); } catch (e) { check(page, '内联JavaScript语法检查', false, e.message); } }
 for (const f of ['assets/app.js', 'assets/field-records.js', 'miniprogram/utils/schema.js']) { try { new vm.Script(fs.readFileSync(path.join(root, f), 'utf8')); check(f, '共享脚本语法检查', true); } catch (e) { check(f, '共享脚本语法检查', false, e.message); } }
@@ -23,7 +23,9 @@ for (const page of pages) {
   const html = fs.readFileSync(path.join(root, page + '.html'), 'utf8');
   for (const m of html.matchAll(/<button\b[^>]*>([^<]*导出[^<]*)<\/button>/g)) exportLabels.push({ page, label: m[1].trim() });
 }
-const verboseExport = exportLabels.filter(b => /导出\s*(CSV|Excel|日志|筛选结果)/.test(b.label));
+// 安责险与问题分析页的带格式导出（导出 Excel/导出汇总 CSV/导出明细 CSV）为产品既定文案，不属于待精简的旧长文案
+const formattedExportAllowlist = new Set(['safety-inspection|导出 Excel', 'inspection-problem-statistics|导出汇总 CSV', 'inspection-problem-statistics|导出明细 CSV']);
+const verboseExport = exportLabels.filter(b => /导出\s*(CSV|Excel|日志|筛选结果)/.test(b.label) && !formattedExportAllowlist.has(b.page + '|' + b.label));
 check('全部页面', '导出按钮文案已统一精简（无“导出CSV/导出Excel/导出日志/导出筛选结果”）', verboseExport.length === 0, verboseExport);
 const exportPages = new Set(exportLabels.filter(b => /^📥\s*导出$/.test(b.label)).map(b => b.page));
 check('全部页面', '日记报表、操作日志、安全日志与人员管理均使用“📥 导出”',
@@ -277,7 +279,7 @@ async function main() {
     /canReview && kind !== 'daily-inspections' && \(status === 'submitted' \|\| status === 'pending'\)/.test(recordWxml)
     && /\{\{submitLabel\}\}/.test(recordWxml)
     && /memo \? '联网保存 \/ 重试' : '联网保存草稿 \/ 重试'/.test(recordWxml)
-    && /检查项手动添加；提交前请为每项选择检查结果。点击“问题”即可直接填写问题说明，无需再次添加。/.test(recordWxml)
+    && /检查项手动添加。问题类型必选、检查内容选填；未检查也可保存提交。确认问题后该项自动记为不符合。关联位置在检查项上选择，该项全部问题继承同一位置。/.test(recordWxml)
     && !/改变审核状态/.test(recordWxml)
     && /if \(kind !== 'daily-inspections'\) return '确认提交审核';/.test(recordJs)
     && /return serverId && isSavedMemo\(kind, status\) \? '保存修改' : '提交';/.test(recordJs)

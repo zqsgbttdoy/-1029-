@@ -43,7 +43,7 @@ class SafetyLogServiceTest {
 
     @Test
     void deniedProjectCannotCreate() {
-        doThrow(new BusinessException(403, "无项目权限")).when(access).requireRead(1L);
+        doThrow(new BusinessException(403, "无项目权限")).when(access).requireCategory(1L, "监理");
         assertThrows(BusinessException.class, () -> safetyLogService.create(buildDTO()));
         verifyNoInteractions(safetyLogRepository, attachmentAccess);
     }
@@ -230,7 +230,7 @@ class SafetyLogServiceTest {
         when(safetyLogRepository.findById(1L)).thenReturn(Optional.of(existing));
         for (String status : java.util.List.of("submitted", "rejected", "approved", "pending")) {
             existing.setStatus(status);
-            assertEquals(409, assertThrows(BusinessException.class, () -> safetyLogService.update(1L, buildDTO())).getCode());
+            assertEquals(409, assertThrows(BusinessException.class, () -> safetyLogService.update(1L, buildDTO(), 0L)).getCode());
             assertEquals(409, assertThrows(BusinessException.class, () -> safetyLogService.delete(1L)).getCode());
             assertEquals("安全日志内容", existing.getContent());
         }
@@ -260,7 +260,7 @@ class SafetyLogServiceTest {
         dto.setWeather("雨");
         dto.setContent("更新后的内容");
 
-        SafetyLog result = safetyLogService.update(1L, dto);
+        SafetyLog result = safetyLogService.update(1L, dto, 0L);
 
         assertEquals("雨", result.getWeather());
         assertEquals("更新后的内容", result.getContent());
@@ -273,7 +273,7 @@ class SafetyLogServiceTest {
         when(safetyLogRepository.findById(999L)).thenReturn(Optional.empty());
 
         SafetyLogDTO dto = buildDTO();
-        assertThrows(BusinessException.class, () -> safetyLogService.update(999L, dto));
+        assertThrows(BusinessException.class, () -> safetyLogService.update(999L, dto, 0L));
         verify(safetyLogRepository, never()).save(any());
     }
 
@@ -334,7 +334,7 @@ class SafetyLogServiceTest {
         SafetyLogDTO dto = buildDTO();
         dto.setContent("不应覆盖已批准正文");
 
-        BusinessException exception = assertThrows(BusinessException.class, () -> safetyLogService.update(1L, dto));
+        BusinessException exception = assertThrows(BusinessException.class, () -> safetyLogService.update(1L, dto, 0L));
         assertEquals(409, exception.getCode());
         verify(safetyLogRepository, never()).save(any());
     }
@@ -349,7 +349,7 @@ class SafetyLogServiceTest {
         SafetyLogDTO dto = buildDTO();
         dto.setStatus("submitted");
 
-        assertEquals("submitted", safetyLogService.update(1L, dto).getStatus());
+        assertEquals("submitted", safetyLogService.update(1L, dto, 0L).getStatus());
     }
 
     @Test
@@ -361,7 +361,7 @@ class SafetyLogServiceTest {
         SafetyLogDTO dto = buildDTO();
         dto.setStatus("approved");
 
-        BusinessException exception = assertThrows(BusinessException.class, () -> safetyLogService.update(1L, dto));
+        BusinessException exception = assertThrows(BusinessException.class, () -> safetyLogService.update(1L, dto, 0L));
         assertEquals(400, exception.getCode());
     }
 
@@ -397,7 +397,7 @@ class SafetyLogServiceTest {
         dto.setCode("AQ-OTHER");
 
         BusinessException exception = assertThrows(BusinessException.class,
-                () -> safetyLogService.update(1L, dto));
+                () -> safetyLogService.update(1L, dto, 0L));
         assertEquals("编号已存在", exception.getMessage());
         verify(safetyLogRepository, never()).save(any());
     }
@@ -417,7 +417,7 @@ class SafetyLogServiceTest {
         SafetyLogDTO dto = buildDTO();
         dto.setCode("AQ-OTHER");
 
-        SafetyLog result = safetyLogService.update(1L, dto);
+        SafetyLog result = safetyLogService.update(1L, dto, 0L);
 
         assertEquals("AQ-OTHER", result.getCode());
         verify(safetyLogRepository).save(any());
@@ -433,10 +433,69 @@ class SafetyLogServiceTest {
         SafetyLogDTO dto = buildDTO();
         dto.setWeather("雨");
 
-        SafetyLog result = safetyLogService.update(1L, dto);
+        SafetyLog result = safetyLogService.update(1L, dto, 0L);
 
         assertEquals("雨", result.getWeather());
         verify(safetyLogRepository).save(any());
         verify(safetyLogRepository, never()).findByCode(any());
+    }
+
+    @Test
+    @DisplayName("更新 - 缺少版本头应拒绝（428，对应 D-TP03 过期表单覆盖防护）")
+    void updateWithoutVersionIsPreconditionRequired() {
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> safetyLogService.update(1L, buildDTO(), null));
+        assertEquals(428, exception.getCode());
+        verifyNoInteractions(safetyLogRepository);
+    }
+
+    @Test
+    @DisplayName("更新 - 客户端版本过期应拒绝（409），不得覆盖库内新内容")
+    void updateWithStaleVersionIsConflict() {
+        SafetyLog existing = buildExisting();
+        existing.setLockVersion(5L);
+        when(safetyLogRepository.findById(1L)).thenReturn(Optional.of(existing));
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> safetyLogService.update(1L, buildDTO(), 3L));
+        assertEquals(409, exception.getCode());
+        assertEquals("安全日志内容", existing.getContent());
+        verify(safetyLogRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("详情 - 他人草稿不可见（403，对应 D-TP02 草稿隐私）")
+    void othersDraftIsHidden() {
+        SafetyLog log = buildExisting();
+        log.setAuthorId(2L);
+        when(safetyLogRepository.findById(1L)).thenReturn(Optional.of(log));
+
+        BusinessException exception = assertThrows(BusinessException.class, () -> safetyLogService.getById(1L));
+        assertEquals(403, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("详情 - 他人已提交记录仅项目审核人可见")
+    void othersSubmittedVisibleOnlyToReviewer() {
+        SafetyLog log = buildExisting();
+        log.setAuthorId(2L);
+        log.setStatus("submitted");
+        when(safetyLogRepository.findById(1L)).thenReturn(Optional.of(log));
+        when(access.canReview(1L)).thenReturn(false);
+        assertEquals(403, assertThrows(BusinessException.class, () -> safetyLogService.getById(1L)).getCode());
+
+        when(access.canReview(1L)).thenReturn(true);
+        assertSame(log, safetyLogService.getById(1L));
+    }
+
+    @Test
+    @DisplayName("详情 - 已批准记录对项目内人员公开")
+    void approvedIsVisibleWithinProject() {
+        SafetyLog log = buildExisting();
+        log.setAuthorId(2L);
+        log.setStatus("approved");
+        when(safetyLogRepository.findById(1L)).thenReturn(Optional.of(log));
+
+        assertSame(log, safetyLogService.getById(1L));
     }
 }

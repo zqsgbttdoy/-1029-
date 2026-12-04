@@ -1,0 +1,121 @@
+{
+  "ts": 1796191294971,
+  "pid": 18,
+  "results": [
+    {
+      "name": "冒烟1 登录成功跳转仪表盘",
+      "ok": true,
+      "detail": {
+        "url": "/index.html"
+      }
+    },
+    {
+      "name": "冒烟2 仪表盘统计卡与侧栏渲染",
+      "ok": true,
+      "detail": {
+        "menus": 27
+      }
+    },
+    {
+      "name": "冒烟3 项目台账列表含新建监理项目",
+      "ok": true,
+      "detail": {
+        "pid": 18
+      }
+    },
+    {
+      "name": "冒烟4a 日常巡检新建保存草稿入列表",
+      "ok": true,
+      "detail": {
+        "id": 6,
+        "status": "draft"
+      }
+    },
+    {
+      "name": "冒烟4b 日常巡检编辑保存后服务端内容更新",
+      "ok": true,
+      "detail": {
+        "content": "冒烟巡视内容第二次编辑保存 1796191294971"
+      }
+    },
+    {
+      "name": "冒烟5 监理日记新建草稿保存",
+      "ok": true,
+      "detail": {
+        "id": 2,
+        "status": "draft"
+      }
+    },
+    {
+      "name": "冒烟6 安全日志页渲染与项目过滤可用",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "冒烟7 通知单列表页渲染",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "冒烟8 操作日志有本轮操作记录",
+      "ok": true,
+      "detail": {
+        "rows": 155
+      }
+    },
+    {
+      "name": "冒烟9 退出登录重定向登录页",
+      "ok": true,
+      "detail": {
+        "url": "/login.html"
+      }
+    },
+    {
+      "name": "冒烟 console 错误为 0",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "冒烟 非预期 4xx/5xx 为 0",
+      "ok": true,
+      "detail": {
+        "unexpected": [],
+        "benign": []
+      }
+    },
+    {
+      "name": "冒烟数据全部清理",
+      "ok": true,
+      "detail": [
+        [
+          "daily",
+          200
+        ],
+        [
+          "diary",
+          200
+        ],
+        [
+          "project",
+          200
+        ]
+      ]
+    }
+  ],
+  "consoleErrors": [],
+  "httpErrors": [],
+  "cleanup": [
+    [
+      "daily",
+      200
+    ],
+    [
+      "diary",
+      200
+    ],
+    [
+      "project",
+      200
+    ]
+  ]
+}

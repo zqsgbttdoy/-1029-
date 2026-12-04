@@ -113,8 +113,10 @@ class DiaryAttachmentIntegrationTest {
     }
 
     private String upload(long user) throws Exception {
+        // 真实 1x1 PNG 字节：图片扩展名须通过真实解码校验（D-TP09）
         return call(user, multipart("/files/upload").file(new MockMultipartFile(
-                "file", "现场.jpg", "image/jpeg", new byte[]{1, 2, 3})), 200).path("url").asText();
+                "file", "现场.jpg", "image/jpeg",
+                java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aS9sAAAAASUVORK5CYII="))), 200).path("url").asText();
     }
 
     private JsonNode create(long user, String type, Map<String, Object> value) throws Exception {
@@ -178,7 +180,7 @@ class DiaryAttachmentIntegrationTest {
         String itemPhoto = upload(author);
         String ordinaryAttachment = upload(author);
         String checklist = json.writeValueAsString(Map.of("version", 1, "items", List.of(Map.of(
-                "id", "ci-workbench-1", "content", "临边防护", "result", "compliant",
+                "id", "ci-workbench-1", "problemType", "安全问题", "content", "临边防护", "result", "compliant",
                 "photos", List.of(Map.of("url", itemPhoto, "name", "检查项照片.jpg", "size", 20)), "problems", List.of()))));
         Map<String, Object> daily = new LinkedHashMap<>(Map.of(
                 "projectId", project, "inspectionDate", DATE, "location", "一层",

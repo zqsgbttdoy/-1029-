@@ -49,7 +49,8 @@ public class DiaryResourceResolver {
         if (record == null) throw new BusinessException(404, "资料已删除或不可用");
         if (source.kind() != null) visibility.require(source.kind(), (FieldRecord) record);
         else {
-            access.requireRead(project(record));
+            if (record instanceof ProjectDocument) access.requireRead(project(record));
+            else access.requireCategory(project(record), ProjectAccessService.SUPERVISION);
             if (!(record instanceof ProjectDocument) && "inactive".equals(text(record, "status")))
                 throw new BusinessException(404, "资料已删除或不可用");
         }
@@ -100,8 +101,9 @@ public class DiaryResourceResolver {
     @Transactional(readOnly = true)
     public PageResult<Map<String, Object>> list(Long projectId, String type, LocalDate date, LocalDate from, LocalDate to,
                                                String keyword, int page, int size) {
-        access.requireRead(projectId);
         Source source = source(type);
+        if (source.entity() == ProjectDocument.class) access.requireRead(projectId);
+        else access.requireCategory(projectId, ProjectAccessService.SUPERVISION);
         if (from == null && to == null) { from = date == null ? LocalDate.now() : date; to = from; }
         if (from != null && to != null && from.isAfter(to)) throw new BusinessException(400, "开始日期不能晚于结束日期");
         page = PageUtils.normalizePageNum(page); size = Math.min(100, Math.max(1, size));

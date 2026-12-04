@@ -1,0 +1,21 @@
+'use strict';
+// Task#12 m1：交接清单权限/守卫边界段补披露句。IDE 待审锁 → 按任务指令 node fs 直写（UTF-8 无 BOM、CRLF，写前已备份）。
+const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
+const root = path.resolve(__dirname, '../..');
+const f = path.join(root, '部署交接清单-给网管.md');
+const bak = path.join(root, 'local-data', 'backups', '部署交接清单-给网管.md.bak-20261202-reviewfix');
+const hash = b => crypto.createHash('sha256').update(b).digest('hex');
+const cur = fs.readFileSync(f);
+if (hash(cur) !== hash(fs.readFileSync(bak))) throw new Error('磁盘内容与写前备份不一致，停止');
+const s = cur.toString('utf8');
+const oldS = '【解绑全部角色】会使账号回落“无角色旧账号”历史兼容规则，**不得作为收权手段**。';
+const newS = oldS + '无角色旧账号：安责险入口默认隐藏，直链与 API 仍按历史规则放行。';
+const n = s.split(oldS).length - 1;
+if (n !== 1) throw new Error('锚点出现 ' + n + ' 次（须恰 1 次）');
+const out = s.replace(oldS, newS);
+if (out.includes('\uFEFF')) throw new Error('出现 BOM');
+if (/(?<!\r)\n/.test(out)) throw new Error('出现裸 LF');
+fs.writeFileSync(f, out, 'utf8');
+const re = fs.readFileSync(f);
+if (re.toString('utf8') !== out) throw new Error('写回校验失败');
+console.log(JSON.stringify({ sha256Before: hash(cur), sha256After: hash(re), bytesBefore: cur.length, bytesAfter: re.length, crlf: (out.match(/\r\n/g) || []).length, bom: re[0] === 0xEF }, null, 2));

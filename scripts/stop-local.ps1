@@ -1,15 +1,15 @@
 ﻿# ============================================================================
-#  监理现场管理系统 · 停止本地服务（后端 8080 + 页面服务 8081）
+#  建筑现场管理系统 · 停止本地服务（后端 8080 + 页面服务 8081）
 #  由根目录"停止服务.bat"调用（bat 只含 ASCII 字符并执行 chcp 65001，本文件以 UTF-8 显式读取）。
 #  只结束本系统进程：命令行含 supervision-site-management 的 java，或含 e2e-static-server.js 的 node；
 #  端口若被其他程序占用，只提示不结束。
 # ============================================================================
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
-try { $Host.UI.RawUI.WindowTitle = '监理现场管理系统 - 停止服务' } catch {}
+try { $Host.UI.RawUI.WindowTitle = '建筑现场管理系统 - 停止服务' } catch {}
 
 $Targets = @(
-    @{ Name = '后端服务'; Port = 8080; Sig = 'supervision-site-management'; Exe = @('java.exe', 'javaw.exe') },
+    @{ Name = '后端服务'; Port = 0; Sig = 'supervision-site-management'; Exe = @('java.exe', 'javaw.exe') },
     @{ Name = '页面服务'; Port = 8081; Sig = 'e2e-static-server.js'; Exe = @('node.exe') }
 )
 
@@ -24,7 +24,7 @@ function Get-PortPid([int]$Port) {
 }
 
 Write-Host '=============================================='
-Write-Host '   监理现场管理系统 - 停止本地服务'
+Write-Host '   建筑现场管理系统 - 停止本地服务'
 Write-Host '=============================================='
 Write-Host ''
 
@@ -32,7 +32,7 @@ $all = @(Get-CimInstance Win32_Process -ErrorAction Stop)
 $backendPid = Get-PortPid 8080
 $protected = @($all | Where-Object {
     $_.CommandLine -and $_.CommandLine.Contains('supervision-site-management') -and
-    ($_.ProcessId -eq $backendPid -or $_.CommandLine -match '--server.port=8080(?:\s|$)') -and
+    ($_.ProcessId -eq $backendPid -or $_.CommandLine -match '--server.port=808[0-9](?:\s|$)') -and
     $_.CommandLine -notmatch '--spring.profiles.active=local(?:\s|$)'
 })
 if ($protected.Count -gt 0) {
@@ -42,10 +42,10 @@ if ($protected.Count -gt 0) {
 }
 foreach ($t in $Targets) {
     # 按进程命令行特征查找（包括尚未开始监听端口、仍在启动中的进程）
-    $portPid = Get-PortPid $t.Port
+    $portPid = if ($t.Port -eq 0) { 0 } else { Get-PortPid $t.Port }
     $procs = @($all | Where-Object {
         $_.CommandLine -and ($t.Exe -contains $_.Name.ToLowerInvariant()) -and $_.CommandLine.Contains($t.Sig) -and
-        ($_.ProcessId -eq $portPid -or ($t.Port -eq 8080 -and $_.CommandLine -match '--server.port=8080(?:\s|$)' -and $_.CommandLine -match '--spring.profiles.active=local(?:\s|$)'))
+        ($_.ProcessId -eq $portPid -or ($t.Port -eq 0 -and $_.CommandLine -match '--server.port=808[0-9](?:\s|$)' -and $_.CommandLine -match '--spring.profiles.active=local(?:\s|$)'))
     })
     $ownIds = @($procs | ForEach-Object { [int]$_.ProcessId })
 
@@ -70,14 +70,20 @@ foreach ($t in $Targets) {
 # 复核端口是否已释放（最多等 5 秒）
 Write-Host ''
 foreach ($t in $Targets) {
-    $left = 0
-    for ($i = 0; $i -lt 10; $i++) {
-        $left = Get-PortPid $t.Port
-        if ($left -eq 0) { break }
-        Start-Sleep -Milliseconds 500
+    if ($t.Port -eq 0) {
+        $leftPorts = @(foreach ($port in 8080..8089) { $leftPid = Get-PortPid $port; if ($leftPid -ne 0) { "$port（PID=$leftPid）" } })
+        if ($leftPorts.Count -eq 0) { Write-Host '      后端端口 8080-8089：本系统服务已停止' }
+        else { Write-Host "      后端端口仍有占用：$($leftPorts -join '，')" -ForegroundColor Yellow }
+    } else {
+        $left = 0
+        for ($i = 0; $i -lt 10; $i++) {
+            $left = Get-PortPid $t.Port
+            if ($left -eq 0) { break }
+            Start-Sleep -Milliseconds 500
+        }
+        if ($left -eq 0) { Write-Host "      端口 $($t.Port)：已释放" }
+        else { Write-Host "      端口 $($t.Port)：仍被 PID=$left 占用" -ForegroundColor Yellow }
     }
-    if ($left -eq 0) { Write-Host "      端口 $($t.Port)：已释放" }
-    else { Write-Host "      端口 $($t.Port)：仍被 PID=$left 占用" -ForegroundColor Yellow }
 }
 Write-Host ''
 Write-Host '处理完成。数据库和附件均保留，未清理任何测试数据。再次使用时双击"一键启动.bat"即可。'

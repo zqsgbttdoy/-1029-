@@ -1,0 +1,26 @@
+{
+  "time": "2026-12-02T06:26:07.702Z",
+  "newHandoverZip": {
+    "bytes": 70023207,
+    "sha256": "0c075332bc623aff94ab50d5e6af0c75c6ba40d77b2532999c1fe21c000f0731"
+  },
+  "h00": "68a47c6af2e3610e27b873e7a5a095405e8cf4c01880789280a6c0e58fee3ff6",
+  "h02": "b80076a485f24a9fa87ff3aaba31cd305449df5ff82a5c53ae295b055e23c67c",
+  "h04": "9d2ff4963721a4f9c2d307d7ad8f1ebaeb6426d099f3411a028437b0d0f4f4c5",
+  "historyDrift": [],
+  "historyGroupsChecked": 6,
+  "portsBaseline": [
+    {
+      "port": 8081,
+      "pid": 5972,
+      "name": "node",
+      "start": "2026-12-02T10:22:00.4413954+08:00"
+    },
+    {
+      "port": 8080,
+      "pid": 2560,
+      "name": "java",
+      "start": "2026-12-02T10:45:58.9459469+08:00"
+    }
+  ]
+}

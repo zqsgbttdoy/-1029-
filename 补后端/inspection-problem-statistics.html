@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>建筑现场管理系统 - 日常巡检问题分析</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;background:#F0F5FF;color:#1F2937;display:flex;min-height:100vh;font-size:13px}
+        [hidden]{display:none!important}
+        .sidebar{width:240px;background:linear-gradient(180deg,#1E3A5F,#0F2440);color:#fff;position:fixed;inset:0 auto 0 0;z-index:100;overflow-y:auto}
+        .sidebar-logo{padding:22px 16px;text-align:center;border-bottom:1px solid #ffffff19}.sidebar-logo h2{font-size:17px;letter-spacing:2px}
+        .menu-group{padding:8px 0}.menu-group-title{padding:10px 20px 6px;font-size:11px;color:#ffffff66;letter-spacing:1px}
+        .menu-item{display:flex;align-items:center;padding:10px 20px;color:#ffffffb3;text-decoration:none;font-size:13px;cursor:pointer}
+        .menu-item:hover{background:#ffffff14;color:#fff}.menu-item.active{background:#2563eb4d;color:#fff;border-right:3px solid #2563EB}.menu-item .icon{width:20px;margin-right:10px;text-align:center}
+        .main{margin-left:240px;flex:1;min-width:0}.header{background:#fff;padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 1px 3px #0000000f;position:sticky;top:0;z-index:50}
+        .header-left,.header-right,.user-info{display:flex;align-items:center;gap:12px}.header-left h3{font-size:15px;color:#1E3A5F}.breadcrumb{font-size:12px;color:#6B7280}.breadcrumb a{color:#2563EB;text-decoration:none}
+        .user-avatar{width:32px;height:32px;border-radius:50%;background:#2563EB;color:#fff;display:flex;align-items:center;justify-content:center}.user-name{font-size:13px}.content{padding:24px;max-width:1800px;margin:auto}
+        .notice{background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;padding:12px 16px;border-radius:8px;line-height:1.8;margin-bottom:16px}
+        .filter-bar,.panel,.stat-card{background:#fff;border-radius:10px;box-shadow:0 1px 3px #0000000f}.filter-bar{padding:18px;margin-bottom:16px}
+        fieldset{border:0;min-width:0}.filter-grid{display:flex;align-items:end;gap:12px;flex-wrap:wrap}.filter-grid label{display:flex;flex-direction:column;gap:6px;color:#4B5563}.filter-grid .check{flex-direction:row;align-items:center;min-height:36px}
+        input,select{font:inherit;color:#374151;background:#fff;border:1px solid #D1D5DB;border-radius:6px;padding:8px;max-width:100%}select{max-width:270px}input[type=checkbox]{accent-color:#2563EB}
+        button{font:inherit;cursor:pointer}.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:8px 13px;border-radius:6px;border:1px solid #D1D5DB;background:#fff;color:#374151;text-decoration:none}
+        .btn-primary{background:#2563EB;color:#fff;border-color:#2563EB}.btn:hover{filter:brightness(.97)}button:disabled,input:disabled,select:disabled{opacity:.5;cursor:not-allowed}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #93C5FD;outline-offset:2px}
+        .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.muted{color:#6B7280;font-size:12px;line-height:1.8}.status{padding:14px 0;color:#1E3A5F}.status.error{color:#B91C1C}.tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.tag{background:#DBEAFE;color:#1E40AF;border-radius:6px;padding:6px 10px;font-size:12px;max-width:100%;overflow-wrap:anywhere}
+        .stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:20px}.stat-card{padding:20px}.stat-card .label{color:#6B7280}.stat-card .value{font-size:30px;font-weight:700;color:#2563EB;margin:8px 0}.stat-card:nth-child(2) .value{color:#059669}.stat-card:nth-child(3) .value{color:#D97706}.stat-card:nth-child(4) .value{color:#7C3AED}
+        .panel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:20px}.panel{padding:20px;min-width:0}.panel h4{font-size:14px;color:#1E3A5F;margin-bottom:10px}.chart{margin:16px 0;min-height:120px}.chart svg{display:block;width:100%;height:auto}.empty{color:#6B7280;text-align:center;padding:35px 10px}
+        .rank-row{display:block;width:100%;border:0;border-bottom:1px solid #F3F4F6;background:none;padding:9px 0;text-align:left}.rank-row:hover{background:#F0F5FF}.rank-heading{display:flex;justify-content:space-between;gap:12px;margin-bottom:6px}.rank-heading span{overflow-wrap:anywhere}.rank-track{height:7px;background:#F3F4F6;border-radius:4px}.rank-fill{display:block;height:100%;background:#3B82F6;border-radius:4px}
+        .project-bars{display:flex;align-items:stretch;gap:10px;min-height:230px;overflow-x:auto}.project-bar{display:flex;flex:1;min-width:48px;flex-direction:column;align-items:center;background:none;border:0;color:#374151;padding:6px}.project-bar:hover{background:#EFF6FF}.column-track{height:155px;width:100%;max-width:45px;display:flex;align-items:end;margin:6px 0}.column-fill{display:block;width:100%;background:linear-gradient(#2563EB,#60A5FA);border-radius:4px 4px 0 0}.column-name{font-size:11px;overflow-wrap:anywhere;line-height:1.5}
+        .donut{display:flex;align-items:center;gap:24px;flex-wrap:wrap}.donut svg{width:180px}.legend{display:flex;flex-direction:column;gap:12px}.rectification{background:#F3F4F6;border:1px dashed #D1D5DB;margin-bottom:20px;line-height:2}.rectification strong{color:#4B5563}.table-scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:1140px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid #E5E7EB;vertical-align:top}th{background:#F8FAFC;color:#6B7280;font-size:12px}td{font-size:12px}td .text{min-width:130px;max-width:270px;white-space:pre-wrap;overflow-wrap:anywhere}.row-actions{display:flex;gap:8px;flex-direction:column}.row-actions .btn{white-space:nowrap;font-size:12px;padding:5px 9px}.pager{display:flex;align-items:center;justify-content:flex-end;gap:12px;padding-top:16px;flex-wrap:wrap}
+        details{margin-top:12px;line-height:1.9}summary{cursor:pointer;color:#2563EB}.trend-data{max-height:180px;overflow:auto;min-width:0}.trend-data table{min-width:0}.warning{margin-bottom:16px;background:#FFFBEB;padding:12px;border-left:3px solid #F59E0B;line-height:1.8}
+        dialog{border:0;border-radius:12px;padding:24px;width:820px;max-width:94vw;max-height:88vh;overflow:auto;margin:auto;color:#1F2937;box-shadow:0 20px 60px #0003}dialog::backdrop{background:#0F172A88}.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}.detail-field{margin:12px 0;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere}.detail-field strong{display:block;color:#6B7280;font-size:12px}.file-list{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.space-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #E5E7EB}.space-row span{overflow-wrap:anywhere}.space-row .actions{margin:0;flex-shrink:0}.space-search{display:flex;gap:8px;flex-wrap:wrap}.space-search input{flex:1}
+        @media(max-width:1024px){.panel-grid{grid-template-columns:1fr}.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.content{padding:16px}.breadcrumb{display:none}}
+        @media(max-width:600px){.content{padding:12px}.filter-grid label{width:100%}.filter-grid select,.filter-grid input:not([type=checkbox]){width:100%;max-width:none}.stat-card{padding:14px}.panel{padding:14px}.header-left h3{font-size:13px}.space-row{align-items:start;flex-direction:column}}
+    </style>
+    <script src="assets/app.js"></script>
+    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/responsive.css">
+</head>
+<body>
+    <div class="sidebar">
+        <div class="sidebar-logo"><h2>建筑现场管理系统</h2></div>
+        <div class="menu-group"><a class="menu-item" href="index.html"><span class="icon">📊</span> 仪表盘</a></div>
+        <div class="menu-group"><div class="menu-group-title">项目管理</div><a class="menu-item" href="project-ledger.html"><span class="icon">📁</span> 项目台账</a><a class="menu-item" href="building-management.html"><span class="icon">▥</span> 建筑详情管理</a></div>
+        <div class="menu-group"><div class="menu-group-title">监理现场工作</div><a class="menu-item" href="daily-inspection.html"><span class="icon">🔍</span> 日常巡检</a><a class="menu-item" href="sideline-inspection.html"><span class="icon">👁️</span> 旁站</a><a class="menu-item" href="supervision-notice.html"><span class="icon">📋</span> 监理通知单</a><a class="menu-item" href="work-contact.html"><span class="icon">✉️</span> 工作联系单</a><a class="menu-item" href="supervision-diary.html"><span class="icon">📝</span> 监理日记</a><a class="menu-item" href="supervision-log.html"><span class="icon">📄</span> 监理日志</a><a class="menu-item" href="safety-log.html"><span class="icon">🛡️</span> 监理安全日志</a><a class="menu-item" href="meeting-minutes.html"><span class="icon">📅</span> 会议纪要</a><a class="menu-item" href="supervision-monthly-report.html"><span class="icon">📊</span> 监理月报</a></div>
+        <div class="menu-group"><div class="menu-group-title">项目资料</div><a class="menu-item" href="sub-item-database.html"><span class="icon">🗄️</span> 工程资料目录设置</a><a class="menu-item" href="project-data-upload.html"><span class="icon">📤</span> 工程资料上传</a></div>
+        <div class="menu-group"><div class="menu-group-title">数据统计</div><a class="menu-item" href="diary-statistics.html"><span class="icon">📈</span> 日记统计</a><a class="menu-item" href="diary-report.html"><span class="icon">📑</span> 日记报表</a><a class="menu-item" href="log-statistics.html"><span class="icon">📊</span> 日志统计</a><a class="menu-item" href="safety-log-statistics.html"><span class="icon">🛡️</span> 安全日志统计</a><a class="menu-item active" href="inspection-problem-statistics.html" data-permission="page:inspection-problem-statistics" hidden style="display:none"><span class="icon">📉</span> 日常巡检问题分析</a></div>
+        <div class="menu-group"><div class="menu-group-title">团队管理</div><a class="menu-item" href="department-management.html"><span class="icon">🏢</span> 部门管理</a><a class="menu-item" href="personnel-management.html"><span class="icon">👥</span> 人员管理</a><a class="menu-item" href="permission-settings.html"><span class="icon">🔐</span> 权限设置</a><a class="menu-item" href="process-management.html"><span class="icon">🔄</span> 流程管理</a></div>
+        <div class="menu-group"><div class="menu-group-title">系统设置</div><a class="menu-item" href="operation-log.html"><span class="icon">📜</span> 操作日志</a><a class="menu-item" href="message-center.html"><span class="icon">🔔</span> 消息中心</a><a class="menu-item" href="work-standard-config.html"><span class="icon">⚙️</span> 工作标准配置</a></div>
+    </div>
+    <main class="main">
+        <header class="header"><div class="header-left"><h3>日常巡检问题分析</h3><span class="breadcrumb"><a href="index.html">首页</a> / 数据统计 / 问题分析</span></div><div class="header-right"><div class="user-info"><div class="user-avatar"></div><span class="user-name"></span></div></div></header>
+        <div class="content">
+            <div class="notice">🔒 只读分析 · 按当前清单的问题统计，不含未同步的本地草稿。趋势以巡检日期归属，后续编辑、删除会改变过去日期的数量，不代表历史新增快照或整改趋势。</div>
+            <div id="pageStatus" class="status" role="status" aria-live="polite">正在校验页面权限…</div>
+            <button id="retryPermission" class="btn" type="button" hidden>重新校验权限</button>
+            <form id="filters" class="filter-bar" hidden>
+                <fieldset id="filterFields" disabled>
+                    <div class="filter-grid">
+                        <label>项目<select id="projectId"><option value="">全部可读项目</option></select></label>
+                        <label>开始日期<input id="from" type="date" required></label><label>结束日期<input id="to" type="date" required></label>
+                        <div class="actions"><button class="btn" type="button" data-date="recent">近30日</button><button class="btn" type="button" data-date="week">本周</button><button class="btn" type="button" data-date="month">本月</button></div>
+                        <label>趋势粒度<select id="granularity"><option value="day">日</option><option value="week">周（周一起）</option><option value="month">月</option></select></label>
+                        <label>空间范围<button id="chooseSpace" class="btn" type="button" disabled>请先选择项目</button></label><button id="clearSpace" class="btn" type="button" hidden>清除空间</button>
+                        <label>空间检索<select id="spaceScope"><option value="subtree">包含子级</option><option value="self">仅此节点</option></select></label>
+                        <label>空间归集层级<select id="spaceLevel"><option value="building">建筑</option><option value="floor">楼层</option><option value="room">房间</option></select></label>
+                        <label>发现人<select id="finder"><option value="">全部发现人</option></select></label>
+                        <label>位置关联<select id="locationMode"><option value="all">全部</option><option value="linked">已关联位置</option><option value="unlinked">未关联位置</option></select></label>
+                        <label>工程关键词<select id="keywordKey"><option value="">全部词条</option></select></label>
+                        <label>问题说明<input id="keyword" maxlength="100" placeholder="字面包含搜索，最多100字"></label>
+                        <label class="check"><input id="includeOwnDrafts" type="checkbox">包含我的服务器草稿</label>
+                    </div>
+                    <div class="actions"><button class="btn btn-primary" type="submit">查询</button><button id="reset" class="btn" type="button">重置</button><button class="btn" type="button" data-export="summary" disabled>导出汇总 CSV</button><button class="btn" type="button" data-export="details" disabled>导出明细 CSV</button></div>
+                    <p class="muted" style="margin-top:10px">最多查询366天；导出不受当前分页或图表 Top 10 限制。每次查询及导出独立计算，导出不是先前结果的冻结副本。</p>
+                </fieldset>
+            </form>
+            <div id="results" hidden>
+                <div id="filterTags" class="tags"></div><div id="qualityWarnings" class="warning" hidden></div>
+                <div class="stats-grid">
+                    <div class="stat-card"><div class="label">问题总数</div><div class="value" id="problemCount">—</div><div class="muted" id="attachmentCount"></div></div>
+                    <div class="stat-card"><div class="label">涉及巡检数</div><div class="value" id="inspectionsWithProblems">—</div><div class="muted">包含至少一条符合筛选的问题</div></div>
+                    <div class="stat-card"><div class="label">涉及项目数</div><div class="value" id="projectsWithProblems">—</div><div class="muted">按项目 ID 归集</div></div>
+                    <div class="stat-card"><div class="label">已记录发现人数</div><div class="value" id="knownFinderCount">—</div><div class="muted" id="unknownFinderCount"></div></div>
+                </div>
+                <div class="panel-grid">
+                    <section class="panel"><h4>问题趋势 · 按巡检日期</h4><p id="trendSummary" class="muted"></p><div id="trendChart" class="chart"></div><details><summary>查看趋势数据</summary><div id="trendData" class="trend-data"></div></details></section>
+                    <section class="panel"><h4>项目问题分布</h4><p id="projectRankMeta" class="muted"></p><div id="projectChart" class="chart"></div><p class="muted">点击项目柱形筛选项目，并查看对应趋势。</p></section>
+                    <section class="panel"><h4>空间问题分布</h4><p id="spaceRankMeta" class="muted"></p><div id="spaceChart" class="chart"></div><p id="spaceUnknown" class="muted"></p><p class="muted">分布为关联次数，分组之和可能大于总问题数；只关联建筑不会摊派到楼层。点击空间可筛选。</p></section>
+                    <section class="panel"><h4>发现人对比</h4><p id="finderRankMeta" class="muted"></p><div id="finderChart" class="chart"></div><p class="muted">使用问题发现人，不以记录巡检人代替；同名不同 ID 分别计数。</p></section>
+                    <section class="panel"><h4>高频工程关键词 · 命中问题数</h4><div id="keywordChart" class="chart"></div><p id="keywordUnknown" class="muted"></p><details><summary>查看关键词词典与规则 v1</summary><div id="keywordRules" class="muted"></div><p class="muted">NFKC 规范化、合并空白、英文小写后字面包含匹配；说明为空时取历史名称。每问题每词条只计一次，可命中多词。仅统计词语提及，不理解否定与整改语义，不等同人工分类或智能缺陷判定。</p></details></section>
+                    <section class="panel"><h4>位置关联情况</h4><div id="locationChart" class="chart"></div><p class="muted">这是位置关联占比，不是整改比例。历史不可解析位置仍视为有关联，并单独告警。</p></section>
+                </div>
+                <section class="panel rectification"><h4>整改状态</h4><strong>暂无整改状态数据</strong><p>未整改数：不适用　｜　已整改数：不适用　｜　整改率：不适用</p><p class="muted">当前模型没有逐问题整改状态。巡检整单状态不能替代问题整改状态。</p></section>
+                <section class="panel"><h4>问题明细</h4><p id="generatedAt" class="muted"></p><div class="table-scroll"><table><thead><tr><th>日期 / 巡检编号</th><th>项目</th><th>检查内容</th><th>问题说明</th><th>位置快照</th><th>发现人</th><th>问题附件</th><th>整改状态</th><th>只读追溯</th></tr></thead><tbody id="problemRows"></tbody></table></div><div class="pager"><span id="pageSummary"></span><label>每页 <select id="pageSize"><option>20</option><option>50</option><option>100</option></select> 条</label><button id="prevPage" class="btn" type="button">上一页</button><button id="nextPage" class="btn" type="button">下一页</button></div></section>
+            </div>
+        </div>
+    </main>
+    <dialog id="problemDialog" aria-labelledby="problemTitle"><div class="dialog-head"><h3 id="problemTitle">问题详情 · 只读</h3><button class="btn" data-close="problemDialog" type="button">关闭</button></div><div id="problemDetail"></div></dialog>
+    <dialog id="spaceDialog" aria-labelledby="spaceTitle"><div class="dialog-head"><h3 id="spaceTitle">选择历史空间范围</h3><button class="btn" data-close="spaceDialog" type="button">关闭</button></div><p class="muted">包含停用节点；逐级加载建筑、楼层、房间，也可搜索名称或编码。</p><div class="space-search"><input id="spaceSearch" maxlength="100" aria-label="搜索空间" placeholder="空间名称或编码"><button id="searchSpaces" class="btn" type="button">搜索</button><button id="spaceRoot" class="btn" type="button">返回建筑列表</button></div><p id="spaceBreadcrumb" class="muted"></p><div id="spaceList"></div><div class="pager"><button id="spacePrev" class="btn" type="button">上一页</button><span id="spacePageInfo"></span><button id="spaceNext" class="btn" type="button">下一页</button></div></dialog>
+    <script src="assets/inspection-problem-statistics.js"></script>
+</body>
+</html>

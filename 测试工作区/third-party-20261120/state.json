@@ -1,0 +1,23 @@
+{
+  "run": "e:\\希地工作\\trae 文件保存\\完整版-监理 - qoder\\测试工作区\\third-party-20261120\\runs\\1796189302124",
+  "output": "e:\\希地工作\\trae 文件保存\\完整版-监理 - qoder\\测试工作区\\third-party-20261120\\runs\\1796189302124\\build",
+  "pomFile": "e:\\希地工作\\trae 文件保存\\完整版-监理 - qoder\\测试工作区\\third-party-20261120\\runs\\1796189302124\\pom.xml",
+  "backendPort": 18130,
+  "staticPort": 18131,
+  "releaseJar": "e:\\希地工作\\trae 文件保存\\完整版-监理 - qoder\\补后端\\backend\\target\\supervision-site-management-1.0.0.jar",
+  "releaseSha256": "5d3063da09b3b252c4330dc14f8cc129cbe192f81d4576a02459c5d069a8defe",
+  "releaseVersion": "1.0.0-r4",
+  "releaseAcceptance": {
+    "maven": "SafetyInspectionIntegrationTest 14/14 passed",
+    "browser": "测试工作区/安责险优化验收-20261202/submit-edit-results.json，7/7 passed",
+    "brand": "测试工作区/品牌改名-20261203/brand-check-results.json，5/5 passed；Node 190/190；4个页面HTTP 200且无旧品牌",
+    "scope": "安责险提交后创建人/admin修改完整问卷、补填空题、说明与隐患照片、统计重算、权限校验及操作日志留痕；系统可见品牌统一为建筑现场管理系统"
+  },
+  "mysqlRun": "e:\\希地工作\\trae 文件保存\\完整版-监理 - qoder\\测试工作区\\third-party-20261120\\runs\\1796189302124\\mysql-1796196421072",
+  "mysqlData": "e:\\希地工作\\trae 文件保存\\完整版-监理 - qoder\\runs\\mysql-1796196421072",
+  "mysqlPid": 8792,
+  "supervisorPid": 16636,
+  "databaseEngine": "MySQL 8.0.27",
+  "staticPid": 17364,
+  "backendPid": 10932
+}

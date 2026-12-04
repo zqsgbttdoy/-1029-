@@ -1705,7 +1705,7 @@ test('小程序驳回修订请求真实V2，历史卡跳转只读且原稿保留
 });
 const dailyBody = () => ({ projectId: 2, inspectionDate: '2026-10-29', location: '三层临边', content: '巡视原文', issues: '历史补充原文', photos: '[]', attachments: '[]' });
 function checklistData(problem = true) {
-  const item = C.newItem(); item.content = '临边防护'; item.result = 'noncompliant';
+  const item = C.newItem(); item.problemType = '安全问题'; item.content = '临边防护'; item.result = 'noncompliant';
   if (problem) item.problems.push(C.newProblem(item));
   return { version: 2, items: [item] };
 }
@@ -1821,11 +1821,11 @@ test('位置被停用或撤权拒绝后保留草稿，可移除位置后重新�
 test('巡视模型空态、默认值、三态提交校验与有问题自动不符合', () => {
   assert.equal(C.summary(null), '未录入检查项'); assert.deepEqual(C.parse(''), C.empty());
   const data = { version: 2, items: [C.newItem()] };
-  assert.deepEqual(Object.keys(data.items[0]).sort(), ['content', 'id', 'photos', 'problems', 'result', 'spaceIds', 'spaceSnapshots']);
+  assert.deepEqual(Object.keys(data.items[0]).sort(), ['content', 'id', 'photos', 'problemType', 'problems', 'result', 'spaceIds', 'spaceSnapshots']);
   assert.equal(data.items[0].result, 'unchecked');
   assert.equal(C.stats(data).problems, 0); assert.doesNotThrow(() => C.validate(data, false));
-  assert.throws(() => C.validate(data, true), /检查内容/); data.items[0].content = '检查安全网';
-  // 未检查允许提交；三态均合法
+  assert.throws(() => C.validate(data, true), /问题类型/); data.items[0].problemType = '安全问题';
+  // 问题类型必选、检查内容选填；未检查允许提交，三态均合法
   assert.doesNotThrow(() => C.validate(data, true));
   data.items[0].result = 'compliant'; assert.doesNotThrow(() => C.validate(data, true));
   data.items[0].problems.push(C.newProblem(data.items[0]));
@@ -1851,6 +1851,23 @@ test('巡视模型数量、枚举、文本及附件安全整数边界', () => {
   one.items[0].content = '字'.repeat(10000); p.name = '字'.repeat(10000); p.description = '字'.repeat(10000);
   for (let n = 0; n < 4; n++) { const extra = C.newItem(); extra.content = '字'.repeat(10000); one.items.push(extra); }
   assert.throws(() => C.stringify(one), /60000/);
+});
+test('巡视问题类型目录覆盖质量安全，检查项类型往返且兼容历史问题类型', () => {
+  assert.ok(C.problemTypeGroups.some(group => group.label === '质量问题' && group.options.includes('主体结构')));
+  assert.ok(C.problemTypeGroups.some(group => group.label === '安全问题' && group.options.includes('高处作业')));
+  assert.equal(C.problemTypeOptions[0].value, '');
+  for (const type of ['质量问题', '安全问题', '人员问题', '工艺问题', '环保问题', '程序问题', '其他问题', '高处作业', '主体结构']) assert.ok(C.types.includes(type), type);
+  const data = checklistData(), item = data.items[0], problem = item.problems[0];
+  item.problemType = '高处作业'; problem.type = '主体结构';
+  assert.equal(C.writable(data).items[0].problemType, '高处作业');
+  assert.equal(C.copyForDraft(data).items[0].problemType, '高处作业');
+  assert.equal(C.writable(data).items[0].problems[0].type, '主体结构', '历史问题级类型仍保留');
+  assert.match(C.format(data), /问题类型：高处作业/); assert.match(C.format(data), /历史问题类型：主体结构/);
+  assert.equal(C.sameBody('daily-inspections', { checklist: C.stringify(data) }, { checklist: C.stringify(C.clone(data)) }), true);
+  const changed = C.clone(data); changed.items[0].problemType = '主体结构';
+  assert.equal(C.sameBody('daily-inspections', { checklist: C.stringify(data) }, { checklist: C.stringify(changed) }), false);
+  const invalid = C.clone(data); invalid.items[0].problemType = '未知隐患类型';
+  assert.throws(() => C.stringify(invalid), /问题类型无效/);
 });
 test('巡视时间人数兼容空值、真实日期及单一时间校验', () => {
   assert.deepEqual(C.pack({ workerCount: '', manageCount: 0, startTime: '' }, false), { workerCount: null, manageCount: 0, startTime: null });
@@ -1887,16 +1904,27 @@ test('巡视发现人回写只合并元数据，重试比较全部可写内容',
   const merged = C.parse(C.mergeFoundBy(local, remote)); assert.equal(merged.items[0].problems[0].description, '后续本机修改'); assert.equal(merged.items[0].problems[0].foundByName, '服务端发现人');
   assert.equal(C.sameBody('daily-inspections', { checklist: C.stringify(remote) }, { checklist: C.stringify(local) }), false);
 });
-test('小程序点击问题直接展开并聚焦，已有问题不重复新增', async () => {
+test('小程序检查项选择问题类型，问题面板只编辑说明且不重复新增', async () => {
   const { s, p, d } = setupDailyPage(), data = checklistData(false), id = data.items[0].id;
-  p.applyChecklist(data); p.openProblems(editEvent(id));
+  p.applyChecklist(data);
+  const typeIndex = C.problemTypeOptions.findIndex(option => option.value === '高处作业');
+  p.problemTypeChange(editEvent(id, '', typeIndex));
+  assert.equal(C.parse(p.data.body.checklist).items[0].problemType, '高处作业');
+  assert.equal(p.data.checkItems[0].problemTypeIndex, typeIndex);
+  p.openProblems(editEvent(id));
   assert.equal(p.data.problemPanel.problems.length, 1); assert.equal(C.stats(p.data.body.checklist).problems, 0);
+  assert.equal(p.data.problemPanel.problemTypeOptions, undefined, '问题面板不再提供类型选择');
   const pid = p.problemEdit.problems[0].id;
   assert.equal(p.data.problemPanel.focusId, pid); assert.equal(s.drafts.get(d.localId).problemEdit.focusId, undefined, '一次性聚焦状态不写入草稿');
   p.problemInput(editEvent(pid, 'description', '临边防护缺失'));
   assert.equal(p.data.problemPanel.focusId, '', '后续输入不反复抢焦点');
   p.confirmProblems(); assert.equal(C.stats(p.data.body.checklist).problems, 1);
+  assert.equal(C.parse(p.data.body.checklist).items[0].problemType, '高处作业');
+  assert.equal(C.parse(p.data.body.checklist).items[0].problems[0].type, undefined);
   p.openProblems(editEvent(id)); assert.equal(p.data.problemPanel.problems.length, 1); assert.equal(p.data.problemPanel.focusId, pid);
+  const wxml = fs.readFileSync(path.join(__dirname, '../pages/record/index.wxml'), 'utf8');
+  assert.match(wxml, /bindchange="problemTypeChange"/); assert.doesNotMatch(wxml, /problemPanel\.problemTypeOptions/);
+  assert.ok(wxml.indexOf('问题类型 *') < wxml.indexOf('检查内容（选填）'));
   const read = setupDailyPage().p, readData = checklistData(false); read.applyChecklist(readData); read.data.editable = false; read.openProblems(editEvent(readData.items[0].id));
   assert.equal(read.data.problemPanel.problems.length, 0, '只读查看不自动新增');
 });
@@ -2041,11 +2069,11 @@ test('小程序巡检不进入修订审核链，复制完整保留字段且发�
   assert.equal(C.parse(fork.body.checklist).items[0].problems[0].foundByName, undefined);
 });
 test('电脑巡检CSV仅服务器结果，含时间人数问题附件名且无访问链接', async () => {
-  const s = await setupPc('daily-inspections'), data = checklistData(); data.items[0].problems[0].attachments.push({ url: '/api/uploads/x.jpg?token=secret', name: '问题照片.jpg' });
+  const s = await setupPc('daily-inspections'), data = checklistData(); data.items[0].problemType = '高处作业'; data.items[0].problems[0].attachments.push({ url: '/api/uploads/x.jpg?token=secret', name: '问题照片.jpg' });
   await s.actions.create(); s.actions.getDraft().body.content = '不应导出的本机正文';
   s.records.push({ ...dailyBody(), code: '=公式', startTime: '2026-10-29T08:00:00', workerCount: 0, checklist: C.stringify(data), photos: '[{"url":"/api/uploads/a.jpg","name":"现场.jpg"}]' });
   await s.actions.exportRows(); const csv = await s.blob.text();
-  for (const text of ['巡检时间', '施工人数', '检查统计', '问题照片.jpg', '现场.jpg', '2026-10-29 08:00:00', "'=公式"]) assert.ok(csv.includes(text), text);
+  for (const text of ['巡检时间', '施工人数', '检查统计', '问题类型：高处作业', '问题照片.jpg', '现场.jpg', '2026-10-29 08:00:00', "'=公式"]) assert.ok(csv.includes(text), text);
   assert.doesNotMatch(csv, /token=secret|\/api\/uploads|不应导出的本机正文/);
 });
 function setupChecklistView(data = C.empty(), options = {}) {
@@ -2078,6 +2106,8 @@ function setupChecklistView(data = C.empty(), options = {}) {
     return host.onclick({ target: el });
   };
   s.input = (id, field, value, problem) => host.oninput({ target: { dataset: { [problem ? 'problemField' : 'icField']: field }, value,
+    closest: () => ({ dataset: { icId: id, problemId: id } }) } });
+  s.change = (id, field, value, problem) => host.onchange({ target: { tagName: 'SELECT', dataset: { [problem ? 'problemField' : 'icField']: field }, value,
     closest: () => ({ dataset: { icId: id, problemId: id } }) } });
   s.icFiles = async (itemId, files) => {
     // 页面 onchange 内部是异步上传，这里等微任务跑完再断言
@@ -2118,18 +2148,27 @@ test('电脑点击问题直接展开并聚焦，已有问题不重复新增', as
   assert.equal((s2.box.innerHTML.match(/data-problem-id=/g) || []).length, 1);
   assert.match(s2.focus, /data-problem-field="description"/); assert.equal(C.stats(s2.raw).problems, 0);
 });
-test('电脑问题面板仅保留问题说明，空说明也可确认，只读不允许写入', async () => {
-  const data = checklistData(false), id = data.items[0].id, s = setupChecklistView(data, { busy: true });
-  assert.match(s.host.innerHTML, /添加检查项/); await s.click('add'); assert.equal(C.stats(s.raw).total, 1); s.busy = false;
+test('电脑检查项问题类型必选、内容选填，问题面板不再选择类型', async () => {
+  const data = checklistData(false), id = data.items[0].id, s = setupChecklistView(data);
+  const typeAt = s.host.innerHTML.indexOf('data-ic-field="problemType"'), contentAt = s.host.innerHTML.indexOf('data-ic-field="content"');
+  assert.ok(typeAt >= 0 && typeAt < contentAt, '类型下拉位于检查内容前');
+  assert.match(s.host.innerHTML, /问题类型 \*/); assert.match(s.host.innerHTML, /检查内容（选填）/);
+  assert.match(s.host.innerHTML, /optgroup label="质量问题"/); assert.match(s.host.innerHTML, /optgroup label="安全问题"/);
+  await s.change(id, 'problemType', '高处作业'); await s.input(id, 'content', '');
+  assert.equal(C.parse(s.raw).items[0].problemType, '高处作业'); assert.equal(C.parse(s.raw).items[0].content, '');
   await s.click('problems', id);
-  assert.doesNotMatch(s.box.innerHTML, /问题名称|问题类型/); assert.match(s.box.innerHTML, /data-problem-field="description"/);
+  assert.doesNotMatch(s.box.innerHTML, /问题名称|问题类型|data-problem-field="type"/);
+  assert.match(s.box.innerHTML, /data-problem-field="description"/);
   const pid = s.box.innerHTML.match(/data-problem-id="([^"]+)"/)[1];
   await s.input(pid, 'description', '', true); await s.click('confirm-problems'); assert.doesNotThrow(s.view.guard);
-  await s.click('problems', id); await s.input(pid, 'description', '有效说明', true); await s.click('confirm-problems'); assert.doesNotThrow(s.view.guard);
-  const read = setupChecklistView(C.parse(s.raw), { readOnly: true }); assert.doesNotMatch(read.host.innerHTML, /data-ic-action="add"/);
-  await read.click('problems', id); assert.doesNotMatch(read.box.innerHTML, /data-ic-action="add-problem"/);
-  assert.doesNotMatch(read.box.innerHTML, /问题名称|问题类型/); assert.match(read.box.innerHTML, /data-problem-field="description"/);
-  await read.input(pid, 'description', '不应修改', true); await read.click('cancel-problems'); assert.equal(read.raw, s.raw);
+  assert.equal(C.parse(s.raw).items[0].problems[0].type, undefined);
+  const readData = C.parse(s.raw); readData.items[0].problemType = '主体结构';
+  const read = setupChecklistView(readData, { readOnly: true }); assert.doesNotMatch(read.host.innerHTML, /data-ic-action="add"/);
+  assert.match(read.host.innerHTML, /data-ic-field="problemType" required aria-required="true" disabled/);
+  assert.match(read.host.innerHTML, /value="主体结构" selected/);
+  await read.click('problems', id); assert.doesNotMatch(read.box.innerHTML, /data-ic-action="add-problem"|问题类型/);
+  assert.match(read.box.innerHTML, /data-problem-field="description"/);
+  await read.input(pid, 'description', '不应修改', true); await read.click('cancel-problems'); assert.equal(read.raw, C.stringify(readData));
 });
 test('电脑问题面板无上传入口，历史附件只读查看，打印含名称与结果', async () => {
   const data = checklistData(); data.items[0].problems[0].attachments.push({ url: '/api/uploads/old.jpg', name: '历史问题照片.jpg' });
@@ -2145,15 +2184,19 @@ test('电脑问题面板无上传入口，历史附件只读查看，打印含�
   assert.match(s.print.textContent, /历史问题照片.jpg/); assert.match(s.print.textContent, /结果：不符合/);
   assert.doesNotMatch(s.print.textContent, /\/api\/uploads|结果：未检查|结果：符合/);
 });
-test('电脑问题面板新增与确认不触发任何上传，仅写回问题说明', async () => {
-  const data = checklistData(false), s = setupChecklistView(data); await s.click('problems', data.items[0].id);
+test('电脑问题面板新增与确认不触发上传，检查项类型与问题说明分别保存', async () => {
+  const data = checklistData(false), s = setupChecklistView(data);
+  await s.change(data.items[0].id, 'problemType', '临边洞口防护');
+  await s.click('problems', data.items[0].id);
   const pid = s.box.innerHTML.match(/data-problem-id="([^"]+)"/)[1];
   await s.input(pid, 'description', '临边防护缺失', true);
   await s.click('add-problem');
   assert.equal(s.uploads.length, 0, '问题面板不再上传任何文件');
-  assert.doesNotMatch(s.box.innerHTML, /data-problem-upload|ic-upload/);
+  assert.doesNotMatch(s.box.innerHTML, /data-problem-upload|ic-upload|问题类型/);
   await s.click('confirm-problems');
   assert.equal(C.stats(s.raw).problems, 2);
+  assert.equal(C.parse(s.raw).items[0].problemType, '临边洞口防护');
+  assert.equal(C.parse(s.raw).items[0].problems[0].type, undefined);
   assert.equal(s.uploads.length, 0);
   assert.equal(s.view.hasUnsaved(), false);
 });
@@ -2309,9 +2352,9 @@ test('小程序首页巡检不展示待审核，切到巡检回到我的记录�
 function dailySyncRecord() {
   return { id: 31, code: 'D-20261109-31', title: '一层', startTime: '2026-11-09T08:30:00', workerCount: 12, manageCount: 3,
     inspectionContent: '检查临边防护与临时用电', issues: '一处防护需加固',
-    checklist: JSON.stringify({ version: 1, items: [{ id: 'ci-diary-1', content: '临边防护', result: 'noncompliant',
+    checklist: JSON.stringify({ version: 1, items: [{ id: 'ci-diary-1', problemType: '高处作业', content: '临边防护', result: 'noncompliant',
       photos: [{ url: '/api/uploads/item.jpg', name: '检查项.jpg' }],
-      problems: [{ id: 'cp-diary-1', description: '防护松动，已要求立即加固', attachments: [] }] }] }),
+      problems: [{ id: 'cp-diary-1', type: '高处作业', description: '防护松动，已要求立即加固', attachments: [] }] }] }),
     syncPhotos: [{ url: '/api/uploads/item.jpg', name: '检查项.jpg', size: 20 }, { url: '/api/uploads/whole.jpg', name: '整单照片.jpg', size: 30 }] };
 }
 test('巡检同步模型分栏追加、保留原文、照片去重且重复操作幂等', () => {
@@ -2326,6 +2369,8 @@ test('巡检同步模型分栏追加、保留原文、照片去重且重复操�
   assert.match(merged.body.inspection, /检查结果：不符合；问题数量：1/);
   assert.match(merged.body.inspection, /关联位置：未关联位置/);
   assert.ok(merged.body.newIssues.startsWith('原有问题\n\n【日常巡检】'));
+  assert.match(merged.body.newIssues, /问题类型：高处作业/);
+  assert.match(merged.body.newIssues, /历史问题类型：高处作业/);
   assert.match(merged.body.newIssues, /问题说明：防护松动，已要求立即加固/);
   assert.match(merged.body.newIssues, /问题数量：1/);
   assert.equal(merged.body.otherWork, '其他栏目不动');
@@ -2347,6 +2392,7 @@ test('电脑端巡检一键追加到日记正文与照片区，不重复上传�
   s.actions.syncDailyInspection(0, { inspection: true, issues: true, photos: true });
   const d = s.actions.getDraft();
   assert.ok(d.body.inspection.startsWith('手写监理工作\n\n【日常巡检】'));
+  assert.match(d.body.newIssues, /问题类型：高处作业/);
   assert.match(d.body.newIssues, /防护松动，已要求立即加固/);
   assert.equal(JSON.parse(d.body.photos).length, 2);
   assert.match(s.nodes.fwForm.innerHTML, /D-20261109-31/);
@@ -2366,6 +2412,7 @@ test('小程序巡检选择面板写回本机草稿并保留已有日记与照�
   p.confirmDailySync(); await tick();
   const saved = s.drafts.get(local.localId).body;
   assert.ok(saved.inspection.startsWith('手写监理工作\n\n【日常巡检】'));
+  assert.match(saved.newIssues, /问题类型：高处作业/);
   assert.match(saved.newIssues, /防护松动，已要求立即加固/);
   assert.equal(JSON.parse(saved.photos).length, 2);
   assert.equal(JSON.parse(saved.photos)[0].description, '原有说明');

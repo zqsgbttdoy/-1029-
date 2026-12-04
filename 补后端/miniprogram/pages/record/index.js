@@ -19,7 +19,7 @@ function bodyOf(kind, record) {
   const body = {}; keys.forEach(k => { if (record[k] != null) body[k] = record[k]; }); return body;
 }
 Page(Object.assign({}, inspectionEditor, {
-  data: { body: {}, fields: [], media: [], photos: [], attachments: [], error: '', state: '', prefillState: '', busy: false, editable: false, history: [], sources: [], checkItems: [], problemPanel: null, panelError: '', submitLabel: '确认提交审核', memo: false,
+  data: { body: {}, fields: [], media: [], photos: [], attachments: [], error: '', state: '', prefillState: '', busy: false, editable: false, history: [], sources: [], checkItems: [], problemTypeOptions: C.problemTypeOptions, problemPanel: null, panelError: '', submitLabel: '确认提交审核', memo: false,
     dailyRecords: [], dailyLoading: false, dailyError: '', dailySyncIndex: -1, dailySyncOptions: {} },
   async onLoad(options) {
     this.uid = api.userId();

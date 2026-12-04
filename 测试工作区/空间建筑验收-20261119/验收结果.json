@@ -1,0 +1,257 @@
+{
+  "run": "JBBN2",
+  "results": [
+    {
+      "name": "隔离环境登录成功",
+      "ok": true,
+      "detail": {
+        "run": "JBBN2"
+      }
+    },
+    {
+      "name": "创建本次验收专用项目",
+      "ok": true,
+      "detail": {
+        "pid": 1
+      }
+    },
+    {
+      "name": "侧栏菜单高亮建筑详情管理",
+      "ok": true
+    },
+    {
+      "name": "projectId 深链接自动选中项目",
+      "ok": true
+    },
+    {
+      "name": "新建建筑甲成功",
+      "ok": true,
+      "detail": {
+        "code": "YSJBBN2-1"
+      }
+    },
+    {
+      "name": "批量楼层预览含地下层 B1/1/2",
+      "ok": true,
+      "detail": [
+        "B1",
+        "1",
+        "2"
+      ]
+    },
+    {
+      "name": "批量创建楼层成功（含地下层）",
+      "ok": true
+    },
+    {
+      "name": "批量房间预览 101/102/103（补零）",
+      "ok": true,
+      "detail": [
+        "101",
+        "102",
+        "103"
+      ]
+    },
+    {
+      "name": "批量创建房间成功",
+      "ok": true
+    },
+    {
+      "name": "复制房间到 2层成功且房号可重复",
+      "ok": true,
+      "detail": [
+        "101",
+        "102",
+        "103"
+      ]
+    },
+    {
+      "name": "建筑乙字母房号 A-301/A-302 创建成功",
+      "ok": true,
+      "detail": [
+        "A-301",
+        "A-302"
+      ]
+    },
+    {
+      "name": "搜索 101 返回两条完整路径（1层/2层）",
+      "ok": true,
+      "detail": [
+        "空间验收项目JBBN2 / 验收楼JBBN2甲 / 1层 / 101",
+        "空间验收项目JBBN2 / 验收楼JBBN2甲 / 2层 / 101"
+      ]
+    },
+    {
+      "name": "上传默认关联当前房间",
+      "ok": true
+    },
+    {
+      "name": "资料关联两个房间回显",
+      "ok": true
+    },
+    {
+      "name": "房间 101 资料库显示新资料",
+      "ok": true
+    },
+    {
+      "name": "房间视角区分上级公共资料区域",
+      "ok": true
+    },
+    {
+      "name": "房间 102 可见同一份资料",
+      "ok": true
+    },
+    {
+      "name": "楼层资料汇总去重只计 1 份",
+      "ok": true
+    },
+    {
+      "name": "房间上级公共资料单独标注归属",
+      "ok": true,
+      "detail": {
+        "has": true,
+        "path": true
+      }
+    },
+    {
+      "name": "新检查项默认未关联位置",
+      "ok": true
+    },
+    {
+      "name": "父楼层与子房间可同时显式选择",
+      "ok": true,
+      "detail": {
+        "floorChecked": 3,
+        "r101": 5,
+        "r102": 6
+      }
+    },
+    {
+      "name": "检查项回显 3 个完整路径标签",
+      "ok": true
+    },
+    {
+      "name": "问题面板只读继承检查项位置",
+      "ok": true
+    },
+    {
+      "name": "检查项显示问题数量 1",
+      "ok": true
+    },
+    {
+      "name": "巡检保存成功（免审核流程不变）",
+      "ok": true
+    },
+    {
+      "name": "楼层问题去重计 1 条且回显 3 个位置",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "pager": "上一页共 1 项 · 第 1 页下一页",
+        "tags": 5
+      }
+    },
+    {
+      "name": "楼层汇总问题数为 1",
+      "ok": true,
+      "detail": {
+        "problemStat": "1"
+      }
+    },
+    {
+      "name": "问题行提供来源巡检深链接",
+      "ok": true,
+      "detail": "daily-inspection.html?id=1&readonly=true&itemId=ci-mwojbtsc-jhk2ml70rq9-r31th87j9oh&problemId=ci-mwojbuug-0e0wuvtxg5xj-5sbt5q9w83"
+    },
+    {
+      "name": "房间本房间问题与上级范围问题分区展示",
+      "ok": true,
+      "detail": {
+        "self": true,
+        "ancestor": true
+      }
+    },
+    {
+      "name": "深链接直达来源问题并高亮回显检查项位置",
+      "ok": true,
+      "detail": {
+        "found": true,
+        "text": true,
+        "inherited": true,
+        "itemTags": 3
+      }
+    },
+    {
+      "name": "只读定位视图无位置写入口",
+      "ok": true
+    },
+    {
+      "name": "移除位置后房间 102 反查同步清空",
+      "ok": true
+    },
+    {
+      "name": "楼层与房间 101 关联保留",
+      "ok": true
+    },
+    {
+      "name": "列表删除来源巡检成功",
+      "ok": true
+    },
+    {
+      "name": "删除巡检后楼层问题索引同步清空",
+      "ok": true
+    },
+    {
+      "name": "曾被引用的房间不可删除并提示停用",
+      "ok": true,
+      "detail": "空间存在下级或当前/历史引用，请使用停用"
+    },
+    {
+      "name": "停用建筑不提供上传/新建入口",
+      "ok": true,
+      "detail": "编辑启用删除"
+    },
+    {
+      "name": "停用建筑树节点标注停用",
+      "ok": true
+    },
+    {
+      "name": "建筑管理页 375 无横向溢出",
+      "ok": true,
+      "detail": {
+        "overflow": 0
+      }
+    },
+    {
+      "name": "窄屏新建弹窗不超屏",
+      "ok": true,
+      "detail": {
+        "w": 341,
+        "right": 358,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "窄屏位置选择器不超屏",
+      "ok": true,
+      "detail": {
+        "w": 341,
+        "right": 358,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "日常巡检页 375 无横向溢出",
+      "ok": true,
+      "detail": {
+        "overflow": 0
+      }
+    },
+    {
+      "name": "全程无控制台业务错误",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "consoleErrors": []
+}

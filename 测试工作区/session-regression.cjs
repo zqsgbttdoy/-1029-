@@ -102,8 +102,8 @@ async function main() {
   const e = tab(); e.App.saveSession(login(7, '离线用户')); e.location.pathname = '/index.html'; e.fetch = () => { throw new Error('网络已断开'); }; e.App.logout();
   check('同步网络异常不会阻止退出', () => assert.equal(e.location.redirect, 'login.html'));
   const pages = fs.readdirSync(root).filter(f => f.endsWith('.html') && !['login.html', 'welcome.html'].includes(f));
-  check('25个业务页统一接入会话基座且脚本语法有效', () => {
-    assert.equal(pages.length, 25);
+  check('28个业务页统一接入会话基座且脚本语法有效', () => {
+    assert.equal(pages.length, 28);
     for (const page of pages) {
       const html = fs.readFileSync(path.join(root, page), 'utf8');
       assert.ok(html.includes('assets/app.js'), page);
@@ -204,8 +204,8 @@ function safetyHarness() {
       if (state.write) return state.write(url, options);
       if (url.startsWith('/field/summary')) return { canReview: !!state.canReview };
       if (url.endsWith('/versions')) return structuredClone(state.versions || []);
-      if (url.endsWith('/new-version')) return structuredClone(state.nextVersion || { id: 52, status: 'draft', version: 2 });
-      return { ...options.body, id: 51, authorId: 7, version: 1 };
+      if (url.endsWith('/new-version')) return structuredClone(state.nextVersion || { id: 52, status: 'draft', version: 2, lockVersion: 0 });
+      return { ...options.body, id: 51, authorId: 7, version: 1, lockVersion: 0 };
     }
   };
   vm.createContext(context);
@@ -264,7 +264,7 @@ async function safetyFormChecks() {
   });
   await run('草稿回显全部原字段、原人员和附件，不随筛选或列表漂移', async () => {
     const s = safetyHarness(); await s.ready();
-    const record = { id: 12, code: 'AQ-old', projectId: 8, logDate: '2020-01-02', authorId: 7, authorName: '原填写人', reviewerId: 21,
+    const record = { id: 12, code: 'AQ-old', projectId: 8, logDate: '2020-01-02', authorId: 7, authorName: '原填写人', reviewerId: 21, lockVersion: 3,
       status: 'draft', weather: '阴', wind: '三级', temperature: '12℃', content: '原施工\n部位', inspection: '资料原文', safety: '复查中', majorIssue: '主管检查',
       photos: JSON.stringify([{ url: '/uploads/photo.png', name: '现场', remark: '照片说明' }]),
       attachments: JSON.stringify([{ url: '/uploads/a.pdf', name: '验收单.pdf', size: '10', dirs: ['旧目录'], time: '历史时间' }]) };
@@ -278,7 +278,7 @@ async function safetyFormChecks() {
   });
   await run('从编辑转新建清空正文天气人员附件及历史页签', async () => {
     const s = safetyHarness(); await s.ready();
-    await s.openRecord({ id: 2, code: 'AQ-2', projectId: 1, logDate: '2020-01-01', authorId: 7, authorName: '旧人', reviewerName: '旧审核人', status: 'rejected', version: 2, content: '旧正文', weather: '旧天气', photos: '[{"url":"/uploads/old.png"}]' });
+    await s.openRecord({ id: 2, code: 'AQ-2', projectId: 1, logDate: '2020-01-01', authorId: 7, authorName: '旧人', reviewerName: '旧审核人', status: 'rejected', version: 2, lockVersion: 5, content: '旧正文', weather: '旧天气', photos: '[{"url":"/uploads/old.png"}]' });
     assert.ok(s.context.document.querySelector('#createModal .version-tabs'));
     s.context.openCreateModal();
     assert.equal(s.$('safetyContent').value, ''); assert.equal(s.$('safetyWeather').value, ''); assert.equal(s.$('safetyReviewer').textContent, '—');
@@ -290,12 +290,12 @@ async function safetyFormChecks() {
     const s = safetyHarness(); await s.ready(); s.context.openCreateModal(); s.$('safetyContent').value = '手写施工进度'; await s.context.submitLog();
     assert.equal(s.writes.length, 2); assert.equal(s.writes[0].options.method, 'POST'); assert.equal(s.writes[0].options.body.status, 'draft');
     assert.equal(s.writes[1].url, '/safety-logs/51'); assert.equal(s.writes[1].options.body.status, 'submitted'); assert.equal(s.writes[1].options.body.content, '手写施工进度');
-    s.writes = []; await s.openRecord({ id: 18, code: 'AQ-18', projectId: 1, logDate: '2020-01-01', authorId: 7, status: 'draft' }); await s.context.submitLog();
+    s.writes = []; await s.openRecord({ id: 18, code: 'AQ-18', projectId: 1, logDate: '2020-01-01', authorId: 7, status: 'draft', lockVersion: 0 }); await s.context.submitLog();
     assert.equal(s.writes.length, 1); assert.equal(s.writes[0].url, '/safety-logs/18'); assert.equal(s.writes[0].options.body.status, 'submitted');
   });
   await run('提交失败保留正文与已创建ID，重试不重复新建', async () => {
     const s = safetyHarness(); await s.ready(); s.context.openCreateModal(); s.$('safetySafety').value = '待复查原文';
-    s.write = async (url, opts) => { if (opts.method === 'PUT') throw new Error('断网'); return { ...opts.body, id: 66 }; };
+    s.write = async (url, opts) => { if (opts.method === 'PUT') throw new Error('断网'); return { ...opts.body, id: 66, lockVersion: 0 }; };
     await s.context.submitLog(); assert.equal(s.$('safetySafety').value, '待复查原文'); assert.equal(s.$('createModal').classList.contains('show'), true);
     assert.match(s.$('safetyFormError').textContent, /断网/); assert.equal(s.context.editingRecord.id, 66); assert.equal(s.toasts.some(t => t.type === 'success'), false);
     s.write = null; s.writes = []; await s.context.submitLog(); assert.equal(s.writes.length, 1); assert.equal(s.writes[0].url, '/safety-logs/66');
@@ -342,7 +342,7 @@ async function safetyFormChecks() {
   });
   await run('审批入口继续走原专用接口，版本切换使用正在编辑的记录', async () => {
     const s = safetyHarness(); await s.ready();
-    const second = { id: 2, projectId: 1, logDate: '2020-01-02', authorId: 7, status: 'rejected', version: 4, content: '第二份原文', photos: '[]', attachments: '[]' };
+    const second = { id: 2, projectId: 1, logDate: '2020-01-02', authorId: 7, status: 'rejected', version: 4, lockVersion: 2, content: '第二份原文', photos: '[]', attachments: '[]' };
     await s.openRecord(second);
     const tabs = s.context.document.querySelectorAll('#createModal .version-tab');
     s.context.switchVersionTab(tabs[0], 4); assert.equal(s.$('safetyContent').value, '第二份原文');

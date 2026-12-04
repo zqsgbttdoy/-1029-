@@ -36,6 +36,7 @@ public class UserService {
     private final UserRoleRepository userRoleRepository;
     private final BCryptPasswordEncoder passwordEncoder;
     private final AttachmentAccessService attachments;
+    private final ProjectAccessService access;
 
     /** 默认重置密码：由配置项 app.security.default-reset-password 提供，开发默认 123456，生产必须通过环境变量覆盖 */
     @Value("${app.security.default-reset-password:123456}")
@@ -60,6 +61,8 @@ public class UserService {
             if (projectId != null) {
                 predicates.add(cb.equal(root.get("projectId"), projectId));
             }
+            // 对象级范围：非管理员只能看到本人及共享可见项目的人员，跨项目读取在 SQL 层即被过滤
+            predicates.add(access.userScope(root, query, cb));
             return cb.and(predicates.toArray(new Predicate[0]));
         };
         Page<User> page = userRepository.findAll(spec,
@@ -68,8 +71,10 @@ public class UserService {
     }
 
     public User getById(Long id) {
-        return userRepository.findById(id)
+        User user = userRepository.findById(id)
                 .orElseThrow(() -> new BusinessException("用户不存在"));
+        access.requireUserVisible(user);
+        return user;
     }
 
     @Transactional

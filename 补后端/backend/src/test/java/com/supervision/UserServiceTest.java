@@ -6,6 +6,7 @@ import com.supervision.entity.User;
 import com.supervision.exception.BusinessException;
 import com.supervision.repository.UserRepository;
 import com.supervision.repository.UserRoleRepository;
+import com.supervision.service.ProjectAccessService;
 import com.supervision.service.UserService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,9 @@ class UserServiceTest {
 
     @Mock
     private BCryptPasswordEncoder passwordEncoder;
+
+    @Mock
+    private ProjectAccessService access;
 
     @InjectMocks
     private UserService userService;
@@ -232,5 +236,19 @@ class UserServiceTest {
 
         BusinessException exception = assertThrows(BusinessException.class, () -> userService.getById(999L));
         assertEquals("用户不存在", exception.getMessage());
+    }
+
+    @Test
+    @DisplayName("根据ID查询用户 - 必须经过对象级可见性校验，跨项目拒绝应原样上抛")
+    void testGetByIdEnforcesObjectScope() {
+        User user = new User();
+        user.setId(9L);
+        user.setProjectId(99L);
+        when(userRepository.findById(9L)).thenReturn(Optional.of(user));
+        doThrow(new BusinessException(403, "无权查看该人员信息")).when(access).requireUserVisible(user);
+
+        BusinessException exception = assertThrows(BusinessException.class, () -> userService.getById(9L));
+        assertEquals(403, exception.getCode());
+        verify(access).requireUserVisible(user);
     }
 }

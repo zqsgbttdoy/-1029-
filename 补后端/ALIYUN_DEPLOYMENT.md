@@ -1,4 +1,4 @@
-# 阿里云服务器部署指南（监理现场管理系统）
+# 阿里云服务器部署指南（建筑现场管理系统）
 
 > ## ⚠️ 上线前统一替换占位符
 >
@@ -12,6 +12,8 @@
 > 需要替换的位置至少包括：`deploy/nginx-supervision.conf`（`server_name`）、`deploy/supervision.env` 中的 `APP_CORS_ALLOWED_ORIGINS`、SSL 证书申请域名、微信小程序合法域名配置。
 
 本文档面向**从零开始**在阿里云 ECS 上部署本系统的场景，每一步都对应 `deploy/` 目录下的真实脚本与配置文件。
+
+> **服务器归属与分工**：本次阿里云服务器由系统使用方个人购买并承担费用；公司网管配合完成云资源、安全组、数据库、Nginx/HTTPS、备份与上线验证。
 
 相关文档：
 
@@ -28,11 +30,13 @@
 
 | 项目 | 最低配置 | 推荐配置 | 说明 |
 | --- | --- | --- | --- |
-| CPU / 内存 | **2 核 4G** | **4 核 8G** | 最低配对应 `deploy/supervision.service` 中默认的 `-Xms1G -Xmx2G`；升级到 4 核 8G 后按该文件第 34 行注释改为 `-Xms2G -Xmx4G` |
+| CPU / 内存 | **2 核 4G** | **4 核 8G** | 最低配对应 `deploy/supervision.service` 中默认的 `-Xms1G -Xmx2G`；升级到 4 核 8G 后按该文件「若服务器为 4核8G」档注释行改为 `-Xms2G -Xmx4G` |
 | 系统盘 | 40G ESSD | 60G ESSD | 系统 + JDK + Nginx + MySQL + 应用日志 |
 | 数据盘 | 可不挂 | 按上传量规划 | 挂载后将 `APP_UPLOAD_DIR` 指向数据盘路径（见 3.4） |
 | 操作系统 | **Ubuntu 22.04 LTS 64 位** | 同左 | `deploy/aliyun-init.sh` 以 apt 为准；CentOS / Alibaba Cloud Linux 的等价 yum 命令已在脚本注释中给出 |
 | 带宽 | 3 Mbps 固定 | 5 Mbps 或按量 | 上传/下载附件为主要带宽消耗 |
+
+> **方案 A 档（推荐，个人可购 99+99 元/年）**：**2核2G ECS（ecs.e-c1m1.large，3M/40G，只跑 JVM+Nginx）+ 外置 RDS MySQL 基础版 2核2G/50GB**（同账号同地域同 VPC 内网）。前提三件套：**2G swap 必做** + JVM 改为 `-Xms512m -Xmx1G -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError` + systemd 依赖改 network-online.target（删 mysql.service）。完整步骤见第 6 节。单机自建 MySQL 路径（本表最低配 2核4G）作为并列分支保留，口径不变。
 
 ### 1.2 数据盘容量估算
 
@@ -142,7 +146,7 @@ sudo chmod 700 /opt/supervision/certs
 sudo chmod 600 /opt/supervision/certs/*.pem
 ```
 
-> 目录 `/opt/supervision/certs` 由 `deploy/aliyun-init.sh` 步骤 5/5 创建并已 `chmod 700`。
+> 目录 `/opt/supervision/certs` 由 `deploy/aliyun-init.sh` 步骤 5/6 创建并已 `chmod 700`。
 > 阿里云免费 DV 证书有效期 **3 个月**，到期需重新申请并替换文件后 `sudo systemctl reload nginx`，请设置日历提醒。
 
 ### 3.3 方案 B：Let's Encrypt + certbot（备选，支持自动续期）
@@ -198,7 +202,7 @@ mvn clean package -DskipTests
 # 2. 上传 jar、deploy 脚本、SQL 脚本、前端静态文件
 scp backend\target\supervision-site-management-1.0.0.jar root@<ECS 公网 IP>:/tmp/
 scp -r deploy root@<ECS 公网 IP>:/tmp/
-scp backend\src\main\resources\schema.sql backend\src\main\resources\schema-indexes.sql root@<ECS 公网 IP>:/tmp/
+scp backend\src\main\resources\schema.sql backend\src\main\resources\schema-indexes.sql backend\src\main\resources\schema-field-workflow.sql backend\src\main\resources\schema-safety-inspection.sql backend\src\main\resources\admin-full-permissions.sql root@<ECS 公网 IP>:/tmp/
 scp *.html root@<ECS 公网 IP>:/tmp/static/
 scp -r assets root@<ECS 公网 IP>:/tmp/static/
 ```
@@ -213,9 +217,9 @@ cd /tmp/deploy
 sudo bash aliyun-init.sh
 ```
 
-该脚本完成 5 件事：更新 apt 索引 → 安装 `openjdk-17-jre-headless` → 安装并启用 `nginx` + `mysql-server` → 创建 `supervision` 系统用户（`nologin`）→ 创建并授权目录结构。
+该脚本完成 6 件事：更新 apt 索引 → 安装 `openjdk-17-jre-headless` → 安装并启用 `nginx` + `mysql-server`（`USE_RDS=1` 时改装 `mysql-client`，不装/不启本机 MySQL）→ 创建 `supervision` 系统用户（`nologin`）→ 创建并授权目录结构 → 可选配置 2G swap（`USE_RDS=1` 或 `ADD_SWAP=1` 触发）。
 
-执行完成后按脚本提示加固 MySQL：
+执行完成后按脚本提示加固 MySQL（**仅单机自建路径**；RDS 场景无本机 MySQL，跳过本步）：
 
 ```bash
 sudo mysql_secure_installation   # 设置 root 密码、移除匿名用户与远程 root 登录
@@ -243,7 +247,9 @@ bash init-database.sh /tmp/schema.sql /tmp/schema-indexes.sql
 2. 新建专用账号 `supervision_app` 的密码（**请立即记录，步骤 4 要填入 `supervision.env`**）
 3. 再次输入确认
 
-脚本行为：创建 `supervision_db`（`utf8mb4` / `utf8mb4_unicode_ci`）→ 创建 `supervision_app@localhost` 并仅授予该库 `SELECT, INSERT, UPDATE, DELETE` → 执行 `schema.sql` → 执行 `schema-indexes.sql` → `SHOW TABLES` 计数校验（**当前预期 30 张表**，含现场记录工作流三表与建筑空间四表，不符则退出码 1）。
+脚本行为：创建 `supervision_db`（`utf8mb4` / `utf8mb4_unicode_ci`）→ 创建 `supervision_app@localhost` 并仅授予该库 `SELECT, INSERT, UPDATE, DELETE` → 执行 `schema.sql` → 执行 `schema-indexes.sql` → `SHOW TABLES` 计数校验（**当前预期 31 张表**，含现场记录工作流三表、建筑空间四表与安责险巡检表 biz_safety_inspection，不符则退出码 1）。
+
+> **存量库升级（旧库已有业务数据，不能重跑 schema.sql）**：依次执行 `schema-field-workflow.sql` 与 `schema-safety-inspection.sql` 两份脚本（后者单独执行不补 project_id 列，biz_safety_inspection 的 project_id 与 biz_project 的 category 列由 field-workflow 补），两脚本均幂等可重复执行；完成后同样校验 31 张表。全新库走 schema.sql（31 表）+ schema-indexes.sql。
 
 > ⚠️ `schema-indexes.sql` **只能执行一次**，重复执行会因索引已存在而报错。线上已有库的索引升级方式见 [./DEPLOYMENT.md](./DEPLOYMENT.md) 第 9 节「存量库索引升级」。
 > ⚠️ 专用账号权限中**不含 DDL**，因此生产 `ddl-auto` 必须为 `validate`（`application-prod.yml` 已固定）。
@@ -348,7 +354,7 @@ sudo nginx -t && sudo systemctl reload nginx
 sudo bash /tmp/deploy/deploy.sh /tmp/supervision-site-management-1.0.0.jar
 ```
 
-脚本会：备份旧 jar 到 `/opt/supervision/backups/supervision-site-management-1.0.0.jar.<时间戳>.bak` → 替换新 jar 并 `chown supervision:supervision` → `systemctl restart supervision` → 轮询探活最多 60 秒（`POST http://127.0.0.1:8080/api/auth/login` 返回任意非 000 状态码即视为就绪）。失败时脚本会直接打印 `journalctl` 排查命令与三行回滚命令。
+脚本会：备份旧 jar 到 `/opt/supervision/backups/supervision-site-management-1.0.0.jar.<时间戳>.bak` → 替换新 jar 并 `chown supervision:supervision` → `systemctl restart supervision` → 轮询探活最多 60 秒（`POST http://127.0.0.1:8080/api/auth/login`，**仅 200/400/401 视为就绪**；000/500/503 等一律继续等待直至超时）。失败时脚本会直接打印 `journalctl` 排查命令与三行回滚命令。
 
 ### 步骤 9：服务器安全加固 —— `enable-hardening.sh`
 
@@ -386,7 +392,9 @@ curl -i https://your-domain.com/api/projects
 
 ---
 
-## 5. MySQL 生产参数建议
+## 5. MySQL 生产参数建议（仅自建路径适用）
+
+> **本节仅适用于单机自建 MySQL 路径。**方案 A（外置 RDS）跳过本节：字符集/慢查询等在 RDS 控制台「参数设置」中调整（`character_set_server=utf8mb4`、`slow_query_log`、`long_query_time`），本机无 mysqld 可配。
 
 编辑 `/etc/mysql/mysql.conf.d/mysqld.cnf`（CentOS 为 `/etc/my.cnf`），在 `[mysqld]` 段追加：
 
@@ -438,33 +446,91 @@ sudo tail -f /var/log/mysql/slow.log
 
 ---
 
-## 6. 可选方案：使用阿里云 RDS 替代自建 MySQL
+## 6. 方案 A 主路径（推荐，个人可购 99+99）：2核2G ECS + 外置 RDS
 
-若数据量增长或需要高可用/自动备份，可改用 RDS MySQL 8.0。与自建方案的差异**仅有三点**：
+个人实名账号可购：**99 元/年 ECS e 实例 2核2G/3M/40G（只跑 JVM+Nginx）+ 99 元/年 RDS MySQL 基础版 2核2G/50GB**，合计 198 元/年（均同账号同地域同 VPC，内网互通）。**jar 无需重构建**：数据源通过 `SPRING_DATASOURCE_URL/USERNAME/PASSWORD` 环境变量覆盖，全部差异落在 deploy 脚本/systemd/env。单机自建 MySQL（第 4、5 节，2核4G 下限）作为并列分支保留。
 
-| 环节 | 自建 MySQL | 使用 RDS |
+与自建方案的差异速查：
+
+| 环节 | 单机自建 MySQL | 方案 A：使用 RDS |
 | --- | --- | --- |
-| `aliyun-init.sh` | 安装并启动本机 mysql-server | **跳过本机 MySQL**：可在脚本中注释 `apt-get install ... mysql-server` 与 `systemctl enable/start mysql` 两处，仅保留 JDK 与 Nginx 安装 |
-| `supervision.service` | `After=mysql.service` / `Wants=mysql.service` | 建议改为仅 `After=network-online.target`（本机已无 mysql.service） |
-| 数据库连接 | 使用默认 URL（`localhost:3306`） | **必须**在 `supervision.env` 中显式配置 `SPRING_DATASOURCE_URL` |
-| 账号与建库 | `init-database.sh` 交互创建 | 在 RDS 控制台创建账号与 `supervision_db`（字符集选 utf8mb4），再用 `init-database.sh` 的 SQL 逻辑手工执行 `schema.sql` / `schema-indexes.sql` |
-| 网络访问 | 仅 localhost | RDS **白名单**中加入 ECS 的**内网 IP**；使用内网地址连接（不走公网、免流量费、更低延迟） |
-| 参数调优 | 改 `mysqld.cnf` | 在 RDS「参数设置」中调整（`character_set_server`、`slow_query_log`、`long_query_time`） |
-| 备份 | `deploy/backup.sh` + crontab | RDS 自动备份（仍建议保留 `backup.sh` 做逻辑备份异地留存） |
+| `aliyun-init.sh` | 默认安装并启动本机 mysql-server | **`sudo USE_RDS=1 bash aliyun-init.sh`**：只装 nginx+mysql-client，不装/不启 mysql-server，并自动配置 2G swap |
+| `supervision.service` | 默认 `After=network.target mysql.service` / `Wants=mysql.service`，JVM `-Xms1G -Xmx2G` | 安装时按文件内注释的 sed 命令改为 `After=network-online.target` + `Wants=network-online.target`（删 mysql.service 依赖），JVM 改 `-Xms512m -Xmx1G -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError` |
+| 数据库连接 | 使用默认 URL（`localhost:3306`） | **必须**在 `supervision.env` 中显式配置 `SPRING_DATASOURCE_URL`（RDS 内网地址）；可选 `SPRING_DATASOURCE_DRUID_MAXACTIVE=20` 收紧连接池 |
+| 账号与建库 | `init-database.sh` 交互创建 | 在 RDS 控制台创建账号与 `supervision_db`（字符集选 utf8mb4），再 `DB_HOST=<RDS内网地址> DB_ADMIN_USER=<高权限账号> bash init-database.sh ...` 远程执行（脚本自动跳过建库建账号） |
+| 网络访问 | 仅 localhost | RDS **白名单只加 ECS 的内网 IP，不开公网地址**（不走公网、免流量费、更低延迟） |
+| 参数调优 | 改 `mysqld.cnf`（第 5 节） | 在 RDS「参数设置」中调整（`character_set_server`、`slow_query_log`、`long_query_time`） |
+| 备份 | `deploy/backup.sh` + crontab | RDS 自动备份 + `backup.sh` 逻辑备份双轨（`.backup.cnf` 的 host 填 RDS 内网地址；mysqldump 已加 `--set-gtid-purged=OFF` 适配 RDS 默认开 GTID） |
+| 可用性 | 自建 MySQL 与应用同机，无云端维护窗口 | RDS 基础版为**单节点**（非主备）：维护/变配/故障恢复期间有分钟级中断，应用侧表现为连接失败；若中断恰逢应用启动窗口可能触发 systemd start-limit 锁死（单元置 failed 不再拉起），按 `sudo systemctl reset-failed supervision` + `sudo systemctl start supervision` 口径恢复；更高可用需求选高可用系列 |
 
-RDS 场景下 `supervision.env` 的连接串示例（注意用内网地址、保留 `useSSL=true`）：
+### 6.1 方案 A 完整步骤
+
+前提：按第 1～3 节完成采买（ECS 2核2G + RDS 2核2G，同账号同地域同 VPC）、安全组、域名备案与证书；按第 4 节步骤 1 上传部署文件。
+
+**① RDS 控制台建库建账号（白名单只加 ECS 内网 IP，不开公网）**
+
+1. RDS 实例与 ECS 同 VPC；「白名单与安全组」→ 添加 **ECS 的内网 IP**（如 `172.16.x.x/32`），**不申请公网地址、不加 0.0.0.0/0**。
+2. 「数据库管理」→ 创建数据库 `supervision_db`，字符集 **utf8mb4**（排序规则 utf8mb4_unicode_ci）。
+3. 「账号管理」→ 创建两个账号：**应用账号**（如 `supervision_app`，授权 `supervision_db` 读写）与**高权限账号**（执行 DDL 用）。密码强度要求同 `supervision.env`（≥8 位含字母数字）。
+
+**② 初始化 ECS（不装本机 MySQL，自动配 2G swap）**
+
+```bash
+ssh root@<ECS 公网 IP>
+cd /tmp/deploy
+sudo USE_RDS=1 bash aliyun-init.sh
+# 末尾 free -h 核验：Swap 行应显示 2.0Gi（2G 机必做，防 OOM）
+```
+
+**③ mysql-client 连通性验证**
+
+```bash
+mysql -h rm-xxxxxx.mysql.rds.aliyuncs.com -u <高权限账号> -p -e "SELECT 1;"
+# 返回 1 即通；不通先查：白名单是否加了 ECS 内网 IP、是否同 VPC、地址是否用的内网地址
+```
+
+**④ 远程建表（脚本自动跳过建库建账号）**
+
+```bash
+cd /tmp/deploy
+DB_HOST=rm-xxxxxx.mysql.rds.aliyuncs.com DB_ADMIN_USER=<高权限账号> bash init-database.sh /tmp/schema.sql /tmp/schema-indexes.sql
+# 预期 31 张表；DDL 需高权限账号（应用账号无 DDL 权限）
+```
+
+**⑤ 补跑 admin-full-permissions.sql（admin 角色 34 条权限，init-database.sh 不含此步）**
+
+```bash
+mysql -h rm-xxxxxx.mysql.rds.aliyuncs.com -u <高权限账号> -p --default-character-set=utf8mb4 supervision_db < /tmp/admin-full-permissions.sql
+# 末尾核验行：is_admin=1、权限 34/34
+```
+
+**⑥ 配置 supervision.env（同第 4 节步骤 4，RDS 场景多一项必填）**
 
 ```bash
 SPRING_DATASOURCE_URL="jdbc:mysql://rm-xxxxxx.mysql.rds.aliyuncs.com:3306/supervision_db?useUnicode=true&characterEncoding=utf-8&useSSL=true&serverTimezone=Asia/Shanghai"
 SPRING_DATASOURCE_USERNAME=supervision_app
-SPRING_DATASOURCE_PASSWORD=<RDS 账号密码>
+SPRING_DATASOURCE_PASSWORD=<RDS 应用账号密码>
+# 可选：2G 机收紧 Druid 连接池
+# SPRING_DATASOURCE_DRUID_MAXACTIVE=20
 ```
 
-连通性验证：
+（内网链路 `useSSL=true` 实际协商为 PREFERRED 回落，不影响连接；其余必填项与权限收紧同第 4 节步骤 4。）
+
+**⑦ 安装 systemd 服务（sed 替换 JVM 与依赖，命令已写在 service 文件注释内）**
 
 ```bash
-mysql -h rm-xxxxxx.mysql.rds.aliyuncs.com -u supervision_app -p -e "SELECT 1;"
+sudo cp /tmp/deploy/supervision.service /etc/systemd/system/supervision.service
+# JVM 改 2G+RDS 档（含 OOM 自杀配合 Restart=always 自愈）
+sudo sed -i '/^ExecStart=/s/-Xms1G -Xmx2G -XX:+UseG1GC -XX:MaxGCPauseMillis=200/-Xms512m -Xmx1G -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError -XX:+UseG1GC -XX:MaxGCPauseMillis=200/' /etc/systemd/system/supervision.service
+# 依赖改仅网络就绪（删 mysql.service）
+sudo sed -i 's/^After=network.target mysql.service$/After=network-online.target/; s/^Wants=mysql.service$/Wants=network-online.target/' /etc/systemd/system/supervision.service
+sudo systemctl daemon-reload
+sudo systemctl enable supervision
 ```
+
+**⑧ 后续步骤与第 4 节完全一致**：步骤 6 部署前端静态文件 → 步骤 7 Nginx → 步骤 8 `deploy.sh` 部署 jar → 步骤 9 加固 → 步骤 10 验收。备份（`backup.sh`）照配，`.backup.cnf` 的 `host=` 填 RDS 内网地址、user/password 填 RDS 应用账号；另保留 RDS 控制台自动备份作双轨。
+
+> ⚠️ 40G 单盘预警：方案 A 的 ECS 只有一块 40G 系统盘，附件/备份/日志同盘增长，磁盘使用率 >80% 告警必配（见 7.3），并给云盘设每日快照、保留 7 天。
 
 ---
 
@@ -533,7 +599,7 @@ sudo fail2ban-client status sshd     # 查看当前封禁情况
 | 对象 | 权限约定 | 落地位置 |
 | --- | --- | --- |
 | 应用进程 | 以 `supervision` 系统用户运行，`nologin` 不可交互登录 | `aliyun-init.sh` 步骤 4、`supervision.service` 的 `User=/Group=` |
-| 数据库账号 | `supervision_app@localhost` 仅 `SELECT/INSERT/UPDATE/DELETE` 且仅限 `supervision_db` | `init-database.sh` 的 `GRANT` 语句 |
+| 数据库账号 | `supervision_app@localhost` 仅 `SELECT/INSERT/UPDATE/DELETE` 且仅限 `supervision_db`；RDS 场景为 `supervision_app@'%'`（控制台创建，授权范围仍仅限 `supervision_db` 读写，访问源由 RDS 白名单限定为 ECS 内网 IP） | `init-database.sh` 的 `GRANT` 语句 / RDS 控制台账号管理 |
 | 环境变量文件 | `chmod 600` + 属主 `supervision` | 步骤 4 |
 | 证书 / 备份目录 | `chmod 700` | `aliyun-init.sh` 步骤 5 |
 | 静态 / 上传目录 | `chmod 755`（Nginx 需读） | `aliyun-init.sh` 步骤 5 |

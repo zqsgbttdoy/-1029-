@@ -85,8 +85,9 @@ public class SafetyLogController {
     }
 
     @PutMapping("/{id}")
-    public ApiResponse<SafetyLog> update(@PathVariable Long id, @Valid @RequestBody SafetyLogDTO dto) {
-        return ApiResponse.success(safetyLogService.update(id, dto));
+    public ApiResponse<SafetyLog> update(@PathVariable Long id, @Valid @RequestBody SafetyLogDTO dto,
+                                         @RequestHeader(value = "X-Record-Version", required = false) Long version) {
+        return ApiResponse.success(safetyLogService.update(id, dto, version));
     }
 
     @DeleteMapping("/{id}")

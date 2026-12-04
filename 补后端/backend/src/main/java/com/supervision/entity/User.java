@@ -1,5 +1,6 @@
 package com.supervision.entity;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -44,6 +45,8 @@ public class User extends BaseEntity {
     @Column(length = 20)
     private String status;
 
+    /** 密码哈希只进不出：任何接口返回的人员 JSON 均不得携带 password 字段 */
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @Column(length = 100)
     private String password;
 

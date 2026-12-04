@@ -1,0 +1,84 @@
+{
+  "results": [
+    {
+      "name": "创建含未作答项目的已提交问卷",
+      "ok": true,
+      "detail": {
+        "projectId": 3,
+        "recordId": 3
+      }
+    },
+    {
+      "name": "记录列表提供修改问卷入口",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "修改模式仅开放问卷且保留空题",
+      "ok": true,
+      "detail": {
+        "title": "修改会展演出安责险巡检",
+        "notice": true,
+        "evidenceHidden": true,
+        "basicDisabled": true,
+        "saveText": "保存修改",
+        "blankChecked": false
+      }
+    },
+    {
+      "name": "保存后详情统计与补填说明更新",
+      "ok": true,
+      "detail": [
+        29,
+        1,
+        0,
+        27
+      ]
+    },
+    {
+      "name": "重新读取确认空题已补填且操作留痕",
+      "ok": true,
+      "detail": {
+        "id": 3,
+        "first": "yes",
+        "second": "no",
+        "note": "提交后补填的隐患说明",
+        "hazard": 1,
+        "na": 27,
+        "audit": true
+      }
+    },
+    {
+      "name": "浏览器无未捕获脚本错误",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "浏览器无意外资源错误",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "errors": [],
+  "resourceErrors": [
+    {
+      "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "url": "http://127.0.0.1:18401/api/uploads/20261203/f045319ba78248c688bd05a0b25f358f.png"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "url": "http://127.0.0.1:18401/api/uploads/20261203/5a1268f62017492b916406fca883d3c3.png"
+    }
+  ],
+  "recordId": 3,
+  "projectId": 3,
+  "persisted": {
+    "id": 3,
+    "first": "yes",
+    "second": "no",
+    "note": "提交后补填的隐患说明",
+    "hazard": 1,
+    "na": 27,
+    "audit": true
+  }
+}

@@ -1,5 +1,5 @@
 # ==============================================================================
-# supervision.service - 监理现场管理系统 systemd 服务单元
+# supervision.service - 建筑现场管理系统 systemd 服务单元
 #
 # 安装方法：
 #   sudo cp supervision.service /etc/systemd/system/supervision.service
@@ -14,9 +14,15 @@
 
 [Unit]
 Description=Supervision Site Management Backend (Spring Boot)
-# 依赖网络与本机 MySQL 就绪后再启动
+# 依赖网络与本机 MySQL 就绪后再启动（默认：单机自建 MySQL 路径）
+# 【方案 A：2核2G ECS + 外置 RDS】本机不跑 MySQL，安装时按以下 sed 改为仅依赖网络就绪：
+#   sudo sed -i 's/^After=network.target mysql.service$/After=network-online.target/; s/^Wants=mysql.service$/Wants=network-online.target/' /etc/systemd/system/supervision.service
+#   （即：After=network-online.target + Wants=network-online.target，删除 mysql.service 依赖）
 After=network.target mysql.service
 Wants=mysql.service
+# 300 秒内最多重启 5 次，防止启动失败风暴式循环重启（StartLimit* 属 [Unit] 段）
+StartLimitIntervalSec=300
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -26,16 +32,22 @@ WorkingDirectory=/opt/supervision/backend
 # 环境变量文件（含数据库密码/JWT 密钥，务必 chmod 600）
 EnvironmentFile=/opt/supervision/backend/supervision.env
 
-# JVM 参数说明（当前为 2核4G 服务器推荐值）：
+# JVM 参数说明（当前为 2核4G 服务器推荐值，单机自建 MySQL 路径）：
 #   -Xms1G -Xmx2G            堆内存初始/最大
 #   -XX:+UseG1GC             G1 垃圾回收器
 #   -XX:MaxGCPauseMillis=200 目标最大 GC 停顿 200ms
 #   -Dfile.encoding=UTF-8    统一文件编码，避免中文乱码
 # 若服务器为 4核8G，建议改为： -Xms2G -Xmx4G
+# 【方案 A：2核2G + 外置 RDS（必配 2G swap）】安装时按以下 sed 替换下方 ExecStart 的 JVM 参数：
+#   sudo sed -i '/^ExecStart=/s/-Xms1G -Xmx2G -XX:+UseG1GC -XX:MaxGCPauseMillis=200/-Xms512m -Xmx1G -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError -XX:+UseG1GC -XX:MaxGCPauseMillis=200/' /etc/systemd/system/supervision.service
+#   （即：-Xms512m -Xmx1G -XX:MaxMetaspaceSize=256m，另加 -XX:+ExitOnOutOfMemoryError 配合 Restart=always 实现 OOM 自愈）
+#   同时按 [Unit] 段注释的 sed 命令调整依赖（删 mysql.service，改 network-online.target）
 ExecStart=/usr/bin/java -Xms1G -Xmx2G -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -Dfile.encoding=UTF-8 -jar /opt/supervision/backend/supervision-site-management-1.0.0.jar
 
-# 异常退出时自动重启，间隔 10 秒
-Restart=on-failure
+# 异常退出时自动重启，间隔 10 秒；always 覆盖 OOM 被杀/正常退出等全部场景（配合 ExitOnOutOfMemoryError）
+# 注：-XX:+ExitOnOutOfMemoryError 仅方案 A 第三档 JVM（上方 sed 替换后）含此 flag；
+#     默认 4G 机档（-Xms1G -Xmx2G）不含——堆 OOM 时 JVM 不会自杀退出，仅系统 OOM-kill 等异常退出才触发重启
+Restart=always
 RestartSec=10
 # 停止时给予 30 秒优雅关闭时间，超时后强杀
 TimeoutStopSec=30

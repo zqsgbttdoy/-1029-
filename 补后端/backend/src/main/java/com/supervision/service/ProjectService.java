@@ -75,6 +75,7 @@ public class ProjectService {
         project.setBuildUnit(dto.getBuildUnit());
         project.setAddress(dto.getAddress());
         project.setType(dto.getType());
+        project.setCategory(normalizeCategory(dto.getCategory()));
         project.setStartDate(dto.getStartDate());
         project.setEndDate(dto.getEndDate());
         project.setDescription(dto.getDescription());
@@ -92,6 +93,8 @@ public class ProjectService {
         existing.setBuildUnit(dto.getBuildUnit());
         existing.setAddress(dto.getAddress());
         existing.setType(dto.getType());
+        // 旧客户端未携带项目类别时保留原值；显式传空字符串表示清空。
+        if (dto.getCategory() != null) existing.setCategory(normalizeCategory(dto.getCategory()));
         existing.setStartDate(dto.getStartDate());
         existing.setEndDate(dto.getEndDate());
         existing.setDescription(dto.getDescription());
@@ -119,5 +122,9 @@ public class ProjectService {
         Project existing = getById(id);
         existing.setStatus(status);
         projectRepository.save(existing);
+    }
+
+    private String normalizeCategory(String category) {
+        return category == null || category.isEmpty() ? null : category;
     }
 }

@@ -1,0 +1,44 @@
+{
+  "passed": 4,
+  "total": 4,
+  "results": [
+    {
+      "name": "发布包66个文件指纹与品牌全部通过",
+      "ok": true,
+      "detail": {
+        "entries": 66,
+        "errors": []
+      }
+    },
+    {
+      "name": "源码包346个文件指纹全部通过",
+      "ok": true,
+      "detail": {
+        "entries": 346,
+        "errors": []
+      }
+    },
+    {
+      "name": "交接包清单6项文件指纹全部通过",
+      "ok": true,
+      "detail": {
+        "checks": 6,
+        "errors": []
+      }
+    },
+    {
+      "name": "交接包ZIP内7项文件与目录一致",
+      "ok": true,
+      "detail": {
+        "entries": 7,
+        "errors": []
+      }
+    }
+  ],
+  "sha256": {
+    "release": "044f16e8120e0db0aa099b1a086bb7f4369a34f847243812527a06f2e76c226b",
+    "source": "86a0aa33057de1a1886f03cb1c594f3a05bf831e78c20d6c89105e7175917eb9",
+    "handover": "e38698123f588d47f29bac51ce9af379a51513b8b3b764bf17e0c5ef70b71eb0",
+    "jar": "5d3063da09b3b252c4330dc14f8cc129cbe192f81d4576a02459c5d069a8defe"
+  }
+}

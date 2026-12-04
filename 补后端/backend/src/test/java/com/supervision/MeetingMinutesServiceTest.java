@@ -41,7 +41,7 @@ class MeetingMinutesServiceTest {
 
     @Test
     void deniedProjectCannotCreate() {
-        doThrow(new BusinessException(403, "无项目权限")).when(access).requireRead(1L);
+        doThrow(new BusinessException(403, "无项目权限")).when(access).requireCategory(1L, "监理");
         assertThrows(BusinessException.class, () -> meetingMinutesService.create(buildDTO()));
         verifyNoInteractions(meetingMinutesRepository, attachmentAccess);
     }

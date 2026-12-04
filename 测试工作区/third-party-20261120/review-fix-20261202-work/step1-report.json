@@ -1,0 +1,48 @@
+{
+  "backupReport": [
+    {
+      "name": "内网部署操作指南-零基础版.docx",
+      "backup": "内网部署操作指南-零基础版.docx.bak-20261202",
+      "sha256": "9c8dce1a2e4d1ca3fc51346be51d52c411d1f8a791cdfc94350dac0035c476d9",
+      "bytes": 21174
+    },
+    {
+      "name": "内网部署操作指南-零基础版.md",
+      "backup": "内网部署操作指南-零基础版.md.bak-20261202",
+      "sha256": "0609248e8ee962b22e8578abfde7db5e7d306b41fc17397a02b26a9461ef0979",
+      "bytes": 23850
+    },
+    {
+      "name": "快速启动说明.md",
+      "backup": "快速启动说明.md.bak-20261202",
+      "sha256": "e28a7a948209121f631adaed1320d23d9b6f21dfe61dab603fbf6c9fbb17956f",
+      "bytes": 7684
+    },
+    {
+      "name": "部署交接清单-给网管.md",
+      "backup": "部署交接清单-给网管.md.bak-20261202-reviewfix",
+      "sha256": "068f785a9dc3773a0cebc90210598f1454751af8d87dea69bf5169c4a1fbcb70",
+      "bytes": 12548
+    },
+    {
+      "name": "交接包-给网管-20261202.zip",
+      "backup": "交接包-给网管-20261202.zip.bak-20261202",
+      "sha256": "19181c177e10a4c65ce5df183593e520ad7e1dc097e638b5adcaa5dcbcca25d6",
+      "bytes": 70023065
+    }
+  ],
+  "docxReport": [
+    {
+      "name": "内网部署操作指南-零基础版.docx",
+      "xmlBytes": 176381,
+      "paragraphs": 293,
+      "hitParagraphs": 13
+    },
+    {
+      "name": "软件安装操作指南-零基础版.docx",
+      "xmlBytes": 207195,
+      "paragraphs": 353,
+      "hitParagraphs": 3
+    }
+  ]
+}

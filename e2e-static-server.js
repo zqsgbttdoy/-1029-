@@ -34,6 +34,8 @@ http.createServer((req, res) => {
       proxyRes.pipe(res);
     });
     proxyReq.on('error', (err) => {
+      // 响应头已发出（如后端切换中途断开）时不能再 writeHead，否则进程崩溃
+      if (res.headersSent) { res.end(); return; }
       res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ code: 502, message: '后端不可达: ' + err.message }));
     });

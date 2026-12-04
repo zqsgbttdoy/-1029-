@@ -55,6 +55,10 @@ class SafetyLogWordExportTest {
             }
         }
 
+        String allXml = String.join("", parts.values());
+        assertTrue(allXml.contains("监理现场管理系统"), "导出文档缺少正确系统品牌");
+        assertFalse(allXml.contains("建筑现场管理系统"), "导出文档仍包含旧系统品牌");
+
         String xml = parts.get("word/document.xml");
         assertTrue(xml.contains("监 理 安 全 日 志"), "缺少文档主标题");
         assertTrue(xml.contains("工程基本信息"), "缺少工程基本信息板块");

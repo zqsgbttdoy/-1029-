@@ -61,7 +61,7 @@ class ProjectSpaceIntegrationTest {
     }
     ObjectNode checklist(Long... ids) {
         ObjectNode root = json.createObjectNode(); root.put("version",1);
-        ObjectNode item = root.putArray("items").addObject(); item.put("id","item-1"); item.put("content","检查临边防护"); item.put("result","noncompliant");
+        ObjectNode item = root.putArray("items").addObject(); item.put("id","item-1"); item.put("problemType","安全问题"); item.put("content","检查临边防护"); item.put("result","noncompliant");
         ObjectNode p = item.putArray("problems").addObject(); p.put("id","problem-1"); p.put("description","防护缺失"); p.putArray("attachments");
         for (long id : ids) p.withArray("spaceIds").add(id);
         if (ids.length == 0) p.putArray("spaceIds");
@@ -70,7 +70,7 @@ class ProjectSpaceIntegrationTest {
     /** v2 检查项显式位置；快照故意伪造，验证服务器不信任客户端路径。 */
     ObjectNode v2(String result, Long... ids) {
         ObjectNode root = json.createObjectNode(); root.put("version",2);
-        ObjectNode item = root.putArray("items").addObject(); item.put("id","item-1"); item.put("content","检查临边防护"); item.put("result",result);
+        ObjectNode item = root.putArray("items").addObject(); item.put("id","item-1"); item.put("problemType","安全问题"); item.put("content","检查临边防护"); item.put("result",result);
         item.putArray("photos"); item.putArray("problems");
         for (long id : ids) item.withArray("spaceIds").add(id);
         if (ids.length == 0) item.putArray("spaceIds");

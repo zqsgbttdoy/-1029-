@@ -47,6 +47,12 @@ class FileUploadControllerTest {
         return new MockMultipartFile("file", originalFilename, null, "test-content".getBytes());
     }
 
+    /** 真实 1x1 PNG 字节：图片扩展名上传须通过真实解码校验（D-TP09） */
+    private MockMultipartFile image(String originalFilename) {
+        return new MockMultipartFile("file", originalFilename, "image/jpeg",
+                java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aS9sAAAAASUVORK5CYII="));
+    }
+
     @Test
     @DisplayName("白名单外扩展名（exe）应抛 BusinessException")
     void testRejectNotAllowedExtension() {
@@ -58,7 +64,7 @@ class FileUploadControllerTest {
     @Test
     @DisplayName("扩展名大小写不敏感：JPG 应允许上传")
     void testExtensionCaseInsensitive() throws Exception {
-        ApiResponse<Map<String, Object>> resp = controller.upload(file("photo.JPG"));
+        ApiResponse<Map<String, Object>> resp = controller.upload(image("photo.JPG"));
         assertEquals(200, resp.getCode());
         assertTrue(((String) resp.getData().get("url")).endsWith(".jpg"));
     }
@@ -66,7 +72,7 @@ class FileUploadControllerTest {
     @Test
     @DisplayName("路径遍历文件名（../../evil.jpg）只取文件名部分，文件落在上传目录内")
     void testPathTraversalFilenameSanitized() throws Exception {
-        ApiResponse<Map<String, Object>> resp = controller.upload(file("../../evil.jpg"));
+        ApiResponse<Map<String, Object>> resp = controller.upload(image("../../evil.jpg"));
         assertEquals(200, resp.getCode());
         String url = (String) resp.getData().get("url");
         assertTrue(url.startsWith("/api/uploads/"));
@@ -155,5 +161,15 @@ class FileUploadControllerTest {
         BusinessException e = assertThrows(BusinessException.class,
                 () -> pngOnly.upload(file("photo.jpg")));
         assertEquals("不支持的文件类型: jpg", e.getMessage());
+    }
+
+    @Test
+    @DisplayName("照片真实性：文本字节伪装 jpg 应拒绝（400，对应 D-TP09）")
+    void fakeImageBytesRejected() {
+        MockMultipartFile fake = new MockMultipartFile("file", "伪装.jpg", "image/jpeg",
+                "仅为普通文本，并非图片".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        BusinessException e = assertThrows(BusinessException.class, () -> controller.upload(fake));
+        assertEquals(400, e.getCode());
+        assertTrue(e.getMessage().contains("不是有效图片"));
     }
 }

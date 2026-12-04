@@ -19,7 +19,7 @@ APP_DIR="/opt/supervision/backend"
 BACKUP_DIR="/opt/supervision/backups"
 JAR_NAME="supervision-site-management-1.0.0.jar"
 TARGET_JAR="${APP_DIR}/${JAR_NAME}"
-# 探活地址：POST 空 body 到登录接口，只要有 HTTP 响应（400/401/200 均可）即认为进程存活
+# 探活地址：POST 空 body 到登录接口，仅 200/400/401 视为就绪；500/503 等服务器错误不得判为成功
 HEALTH_URL="http://127.0.0.1:8080/api/auth/login"
 MAX_WAIT=60
 
@@ -63,9 +63,9 @@ echo "[4/4] 等待服务就绪（最多 ${MAX_WAIT} 秒）..."
 ELAPSED=0
 READY=0
 while [ "$ELAPSED" -lt "$MAX_WAIT" ]; do
-    # POST 空 body，只要拿到任意 HTTP 状态码（非 000）即认为端口已就绪
+    # POST 空 body，仅 200/400/401 视为就绪；000/500/503 等一律继续等待直至超时回滚
     HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -d '{}' --max-time 3 "$HEALTH_URL" || true)
-    if [ -n "$HTTP_CODE" ] && [ "$HTTP_CODE" != "000" ]; then
+    if [ "$HTTP_CODE" = "200" ] || [ "$HTTP_CODE" = "400" ] || [ "$HTTP_CODE" = "401" ]; then
         READY=1
         break
     fi
